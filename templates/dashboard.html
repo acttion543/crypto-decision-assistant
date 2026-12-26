@@ -4,96 +4,75 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ asset_label }} · ผู้ช่วยดูหุ้นและคริปโต</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1019;--panel:#111a28;--line:#263246;--text:#eef4ff;--muted:#a4b3c9;--mint:#78ebbd;--amber:#ffd28a;--red:#ff9eaa;--blue:#90b8fc}
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 10% 0%,#17253c,transparent 56%),var(--bg);color:var(--text);font:16px/1.55 "Noto Sans Thai",system-ui,sans-serif}
-main{max-width:1180px;margin:auto;padding:24px clamp(16px,4vw,48px) 56px}
-header,.heading,.chart-footer,.metrics{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{padding-bottom:24px;border-bottom:1px solid var(--line);margin-bottom:24px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:650}
-.mark{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#28251c;color:var(--amber);font-size:25px}
-h1,h2,p{margin:0} h1{font-size:clamp(28px,5vw,43px);line-height:1.2} h2{font-size:19px}
-.muted,small{color:var(--muted)} .status{border:1px solid var(--line);border-radius:99px;padding:5px 12px;color:var(--muted)}
-.status.live{color:var(--mint);background:#142c28}
-.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:16px;margin:20px 0 16px;align-items:start}
-.card{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,24px)}
-.price,.signal{font-size:clamp(24px,4vw,38px);font-weight:730;line-height:1.25;margin-top:3px;font-variant-numeric:tabular-nums}
-.positive,.buy{color:var(--mint)} .negative,.sell{color:var(--red)} .wait{color:var(--amber)}
-canvas{display:block;width:100%;height:200px;margin:12px 0 2px}
-.chart-footer{color:var(--muted);font-size:13px;gap:6px}
-.metrics{justify-content:flex-start;gap:12px;margin:14px 0}
-.metric{flex:1;min-width:135px;background:#0d1520;border-radius:12px;padding:12px}
-.metric strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-meter{width:100%;height:13px;accent-color:var(--mint)} .score{margin-top:14px}
-form{margin-top:16px} details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
-summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;font-weight:600}
-label{display:grid;gap:4px;color:var(--muted);font-size:14px;min-width:0}
-.position{display:flex;align-items:center;min-height:44px;gap:9px;color:var(--text)}
-.form-help{display:block;margin:0 0 8px}
-.field-help{font-size:13px;line-height:1.45}
-input[type=checkbox]{width:19px;height:19px;accent-color:var(--mint)}
-.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-input[type=number],input[type=file]{font:inherit;width:100%;min-height:44px;background:#0b1420;color:var(--text);border:1px solid #40516a;border-radius:8px;padding:7px}
-button,a.button{font:inherit;font-weight:650;display:inline-flex;justify-content:center;align-items:center;min-height:44px;border-radius:9px;padding:8px 13px;cursor:pointer;text-decoration:none}
-button{width:100%;background:var(--mint);border:0;color:#092319;margin-top:12px}
-button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;border:1px solid #41516b}
-:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
-.error{margin:16px 0;color:var(--red);border-color:#633e4b}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
-.legend span::before{content:"";display:inline-block;width:13px;height:3px;margin:0 6px 3px 0;background:currentColor}
-.universe{display:flex;flex-wrap:wrap;gap:12px 24px;margin:18px 0}
-.asset-list{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.asset-list a{min-width:52px}
-.asset-list a[aria-current]{border-color:var(--mint);color:var(--mint)}
-.budget-card{margin-bottom:16px}
-.budget-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
-.budget-form label{max-width:290px;flex:1 1 200px}
-.budget-form button{width:auto;margin:0}
-.option-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;list-style:none;padding:0;margin:14px 0 0}
-.option-list li{padding:12px;border:1px solid var(--line);border-radius:10px}
-.option-list p{margin:4px 0}
-@media(max-width:760px){.grid{grid-template-columns:1fr}.controls{grid-row:1} canvas{height:170px}.metric{min-width:115px}}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400..750&display=swap">
+<style>{% include "dashboard.css" %}</style>
 </head>
 <body>
 <main>
-<header>
-  <div class="brand"><span class="mark" aria-hidden="true">{{ '$' if daily else '₿' }}</span><span>{{ asset_label }} · {{ name }}</span></div>
-  {% if source %}<span class="status {{ 'live' if live else '' }}">{{ source }} · {{ market_label }}</span>{% endif %}
+<header class="page-header">
+  <span class="brand-icon" aria-hidden="true">↗</span>
+  <h1>ผู้ช่วยดูหุ้นและคริปโต</h1>
 </header>
-<div class="heading">
-  <div><h1>ผู้ช่วยดูหุ้นและคริปโต</h1><p class="muted">วิเคราะห์ {{ name }} ในกรอบ {{ horizon_label }}</p></div>
-  {% if refresh_url %}<a class="button" href="{{ refresh_url }}">รีเฟรชข้อมูลตลาด</a>{% endif %}
-</div>
-<nav class="universe" aria-label="เลือกสินทรัพย์">
-  {% for category, label in [('stock', 'หุ้นสหรัฐ'), ('crypto', 'คริปโต')] %}
-  <div class="asset-list"><span class="muted">{{ label }}</span>
-    {% for item, details in assets.items() if details[1] == category %}
-    <a class="button" href="{{ url_for('dashboard', symbol=item) }}" {% if item == symbol %}aria-current="page"{% endif %} aria-label="{{ details[0] }} ({{ item }})">{{ item }}</a>
-    {% endfor %}
-  </div>
-  {% endfor %}
-</nav>
-{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
-<div class="grid">
-  {% if not error %}
-  <section class="card" aria-labelledby="price-title">
-    <h2 id="price-title">ราคาปิดล่าสุด</h2>
-    <p class="price">{{ "{:,.2f}".format(price) }} <small>{{ currency }}</small></p>
-    <p><strong class="{{ 'positive' if change >= 0 else 'negative' }}">{{ "%+.2f"|format(change * 100) }}%</strong> <span class="muted">{{ 'เทียบวันซื้อขายก่อนหน้า' if daily else 'ใน 24 ชม.' }}</span></p>
-    <canvas id="price" role="img" aria-label="กราฟราคาปิด {{ asset_label }}"></canvas>
-    <div class="chart-footer"><span>{{ price_dates[0] }}</span><span>{{ price_dates[-1] }}</span></div>
-    <p><small>{{ 'วันปิดตลาดล่าสุด (นิวยอร์ก)' if daily else 'เวลาปิดแท่งล่าสุด' }} {{ timestamp }}</small></p>
+<section class="panel budget-panel" aria-labelledby="budget-title">
+  <h2 id="budget-title">เริ่มจากงบของคุณ</h2>
+  <p class="muted section-intro">เลือกตลาด แล้วกรอกงบเพื่อดูว่าตัวเลือกไหนซื้อขั้นต่ำได้</p>
+  <nav class="market-picker" aria-label="เลือกตลาด">
+    <a class="button" href="{{ url_for('dashboard', symbol='AAPL') }}" {% if daily %}aria-current="true"{% endif %}>หุ้นสหรัฐ</a>
+    <a class="button" href="{{ url_for('dashboard', symbol='BTC') }}" {% if not daily %}aria-current="true"{% endif %}>คริปโต</a>
+  </nav>
+  <form method="get" action="{{ url_for('dashboard', _anchor='budget-results') }}" class="budget-form" id="budget-form">
+    <input type="hidden" name="symbol" value="{{ symbol }}">
+    <input type="hidden" name="buy" value="{{ buy }}">
+    <input type="hidden" name="sell" value="{{ sell }}">
+    <input type="hidden" name="fee" value="{{ fee }}">
+    <input type="hidden" name="slippage" value="{{ slippage }}">
+    {% if holding %}<input type="hidden" name="holding" value="on">{% endif %}
+    <label>งบที่มี ({{ currency }})
+      <input type="number" name="budget" value="{{ budget }}" min="0.01" max="100000000" step="0.01" inputmode="decimal" placeholder="{{ 'เช่น 250' if daily else 'เช่น 25' }}" aria-describedby="budget-help" required>
+    </label>
+    <button class="primary">ดูตัวเลือกตามงบ</button>
+  </form>
+  <small class="help" id="budget-help">{{ 'เทียบกับราคาปิดของหุ้น 1 หุ้น รวมต้นทุนที่ตั้งไว้' if daily else 'เทียบกับยอดซื้อขั้นต่ำรวมต้นทุน เหรียญซื้อเป็นเศษหน่วยได้' }}</small>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <section class="option-area" aria-labelledby="budget-results">
+    {% if options %}
+    <h3 id="budget-results" tabindex="-1">ผลคัดตามงบ {{ "{:,.2f}".format(amount) }} {{ currency }}</h3>
+    <p class="helper">ราคาและยอดซื้อขั้นต่ำจริงอาจเปลี่ยนก่อนซื้อ</p>
+    <ul class="option-list">
+      {% for item, last_price, feed, minimum, fits in options %}
+      <li>
+        <div>
+          <p class="option-name"><strong>{{ item }} · {{ assets[item][0] }}</strong>
+            <span class="{{ 'positive' if fits else 'muted' }}">{{ 'อยู่ในงบ' if fits else 'เกินงบ' if minimum is not none else 'ยังประเมินงบไม่ได้' }}</span>
+          </p>
+          {% if minimum is not none %}<p class="helper">งบขั้นต่ำประมาณ {{ "{:,.2f}".format(minimum) }} {{ currency }}</p>{% endif %}
+          {% if last_price is not none %}<p class="helper">ราคาปิด {{ "{:,.2f}".format(last_price) }} {{ currency }} · {{ feed }}</p>{% endif %}
+        </div>
+        <a class="button" href="{{ url_for('dashboard', symbol=item, budget=budget, buy=buy, sell=sell, fee=fee, slippage=slippage, _anchor='signal-title') }}">ดูสัญญาณ {{ item }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <h3 id="budget-results" tabindex="-1">เลือกดูสัญญาณรายตัว</h3>
+    <nav class="symbols" aria-label="สินทรัพย์ในตลาดที่เลือก">
+      {% for item, info in assets.items() if info[1] == ('stock' if daily else 'crypto') %}
+      <a class="button" href="{{ url_for('dashboard', symbol=item, _anchor='signal-title') }}" {% if item == symbol %}aria-current="page"{% endif %} aria-label="{{ item }} · {{ info[0] }}">{{ item }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
   </section>
-  {% endif %}
-  <section class="card controls" aria-labelledby="signal-title">
-    <h2 id="signal-title">{{ 'สัญญาณจาก AI' if not error else 'ตั้งค่าการวิเคราะห์' }}</h2>
+</section>
+<div class="analysis-area">
+  <section class="panel" aria-labelledby="signal-title">
+    <p class="context">{{ asset_label }} · {{ name }}</p>
+    <h2 id="signal-title" tabindex="-1">{{ 'สัญญาณจาก AI' if not error else 'ตั้งค่าการวิเคราะห์' }}</h2>
     {% if not error %}
     <p class="signal {{ 'buy' if signal == 'พิจารณาซื้อ' else 'sell' if signal == 'พิจารณาขาย' else 'wait' }}">{{ signal }}</p>
-    <p class="score">คะแนนฝั่งขึ้น <strong>{{ "%.1f"|format(score * 100) }}%</strong></p>
-    <meter min="0" max="1" value="{{ score }}" aria-label="คะแนนฝั่งขึ้น">{{ score }}</meter>
-    <p><small>คะแนนจากโมเดลใช้ประกอบการตัดสินใจและยังไม่ได้ปรับเทียบเป็นความน่าจะเป็น</small></p>
+    <p class="score">คะแนนฝั่งขึ้นใน {{ horizon_label }} <strong>{{ "%.1f"|format(score * 100) }}%</strong></p>
+    <meter min="0" max="1" value="{{ score }}" aria-label="คะแนนฝั่งขึ้นใน {{ horizon_label }}">{{ score }}</meter>
+    <p class="helper">คะแนนนี้เป็นค่าที่โมเดลประเมิน ยังไม่ใช่โอกาสที่ราคาจะขึ้นจริง</p>
     {% endif %}
     <form method="get" action="{{ url_for('dashboard') }}" id="settings">
       <input type="hidden" name="symbol" value="{{ symbol }}">
@@ -121,7 +100,7 @@ button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;b
           </label>
         </div>
       </details>
-      <button>อัปเดตสัญญาณจากตลาด</button>
+      <button class="button action">อัปเดตสัญญาณจากตลาด</button>
     </form>
     <details>
       <summary>วิเคราะห์จากไฟล์ CSV</summary>
@@ -130,50 +109,39 @@ button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;b
           <input type="file" name="data" accept=".csv,text/csv" required>
         </label>
         <small>คอลัมน์ timestamp, open, close, volume</small>
-        <button>วิเคราะห์ไฟล์</button>
+        <button class="button action">วิเคราะห์ไฟล์</button>
       </form>
     </details>
+
   </section>
+  {% if not error %}
+  <section class="panel" aria-labelledby="price-title">
+    <p class="context">{{ source }} · {{ market_label }}</p>
+    <h2 id="price-title">ราคาปิดและกราฟ</h2>
+    <p class="price">{{ "{:,.2f}".format(price) }} <small>{{ currency }}</small></p>
+    <p><strong class="{{ 'positive' if change >= 0 else 'negative' }}">{{ "%+.2f"|format(change * 100) }}%</strong> <span class="muted">{{ 'เทียบวันซื้อขายก่อนหน้า' if daily else 'ใน 24 ชม.' }}</span></p>
+    <canvas id="price" role="img" aria-label="กราฟราคาปิด {{ asset_label }}" aria-describedby="price-range"></canvas>
+    <div class="chart-footer helper"><span>{{ price_dates[0] }}</span><span>{{ price_dates[-1] }}</span></div>
+    <p class="helper" id="price-range">ในช่วงที่แสดง ราคาปิดต่ำสุด {{ "{:,.2f}".format(prices|min) }} สูงสุด {{ "{:,.2f}".format(prices|max) }} {{ currency }}</p>
+    <p class="helper">{{ 'วันปิดตลาดล่าสุด (นิวยอร์ก)' if daily else 'เวลาปิดแท่งล่าสุด' }} {{ timestamp }}</p>
+    <div class="market-actions">
+      <a class="button" href="{{ refresh_url }}">รีเฟรชข้อมูลตลาด</a>
+      {% if live %}<button type="button" id="pause-refresh" aria-pressed="false" hidden>หยุดรีเฟรชอัตโนมัติ</button>{% endif %}
+    </div>
+  </section>
+  {% endif %}
 </div>
 {% if not error %}
-<section class="card budget-card" aria-labelledby="budget-title">
-  <h2 id="budget-title">ตัวเลือกตามงบ</h2>
-  <p class="muted">{{ 'เทียบงบกับราคาปิดของหุ้น 1 หุ้น รวมต้นทุนที่ตั้งไว้' if daily else 'เทียบงบกับยอดซื้อขั้นต่ำโดยประมาณของแต่ละเหรียญ รวมต้นทุนที่ตั้งไว้ เหรียญซื้อเป็นเศษหน่วยได้' }}</p>
-  <form method="get" class="budget-form" id="budget-form">
-    <input type="hidden" name="symbol" value="{{ symbol }}">
-    <input type="hidden" name="buy" value="{{ buy }}">
-    <input type="hidden" name="sell" value="{{ sell }}">
-    <input type="hidden" name="fee" value="{{ fee }}">
-    <input type="hidden" name="slippage" value="{{ slippage }}">
-    {% if holding %}<input type="hidden" name="holding" value="on">{% endif %}
-    <label>งบที่มี ({{ currency }})<input type="number" name="budget" value="{{ budget }}" min="0.01" max="100000000" step="0.01" inputmode="decimal" required></label>
-    <button>ดูตัวเลือกตามงบ</button>
-  </form>
-  {% if options is not none %}
-  <p><small>รายการนี้เทียบความพอของงบเท่านั้น ราคาและขั้นต่ำจริงอาจเปลี่ยนก่อนซื้อ</small></p>
-  <ul class="option-list">
-    {% for item, last_price, feed, minimum, fits in options %}
-    <li>
-      <strong>{{ item }} · {{ assets[item][0] }}</strong>
-      <p class="{{ 'positive' if fits else 'muted' }}">{{ 'อยู่ในงบ' if fits else 'เกินงบ' if minimum is not none else 'ยังประเมินงบไม่ได้' }}</p>
-      {% if minimum is not none %}<p><small>งบขั้นต่ำประมาณ {{ "{:,.2f}".format(minimum) }} {{ currency }}</small></p>{% endif %}
-      {% if last_price is not none %}<p><small>ราคาปิด {{ "{:,.2f}".format(last_price) }} {{ currency }} · {{ feed }}</small></p>{% endif %}
-      <a class="button" href="{{ url_for('dashboard', symbol=item, budget=budget, buy=buy, sell=sell, fee=fee, slippage=slippage) }}">ดูสัญญาณ {{ item }}</a>
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-</section>
-<section class="card" aria-labelledby="test-title">
+<section class="panel" aria-labelledby="test-title">
   <h2 id="test-title">ผลทดสอบย้อนหลัง</h2>
   <p class="muted">ทดสอบทีละ {{ horizon_label }} รวมค่าธรรมเนียมและส่วนเผื่อราคาตามที่ตั้งไว้</p>
-  <div class="metrics">
-    <div class="metric"><span class="muted">กลยุทธ์</span><strong>{{ "%+.2f"|format(result["AI strategy"] * 100) }}%</strong></div>
-    <div class="metric"><span class="muted">ซื้อถือ</span><strong>{{ "%+.2f"|format(result["Buy & hold"] * 100) }}%</strong></div>
-    <div class="metric"><span class="muted">ครั้งที่ซื้อหรือขาย</span><strong>{{ trades }}</strong></div>
-  </div>
-  <div class="legend"><span style="color:var(--mint)">กลยุทธ์</span><span style="color:var(--blue)">ซื้อถือ</span><span style="color:var(--amber)">เงินสด</span></div>
-  <canvas id="equity" role="img" aria-label="กราฟเปรียบเทียบมูลค่าพอร์ตของกลยุทธ์ ซื้อถือ และเงินสด"></canvas>
+  <dl class="metrics">
+    <div><dt>กลยุทธ์</dt><dd>{{ "%+.2f"|format(result["AI strategy"] * 100) }}%</dd></div>
+    <div><dt>ซื้อแล้วถือ</dt><dd>{{ "%+.2f"|format(result["Buy & hold"] * 100) }}%</dd></div>
+    <div><dt>ครั้งที่ซื้อหรือขาย</dt><dd>{{ trades }}</dd></div>
+  </dl>
+  <div class="legend"><span class="strategy">กลยุทธ์</span><span class="baseline">ซื้อแล้วถือ</span><span class="cash">เงินสด</span></div>
+  <canvas id="equity" role="img" aria-label="กราฟมูลค่าพอร์ตจำลองของกลยุทธ์ ซื้อแล้วถือ และเงินสด"></canvas>
 </section>
 {% endif %}
 </main>
@@ -184,26 +152,41 @@ let editing = false;
 for (const form of [settings, upload, document.getElementById("budget-form")].filter(Boolean)) {
   form.addEventListener("input", () => { editing = true; });
   form.addEventListener("submit", () => {
-    form.querySelector("button").textContent = "กำลังวิเคราะห์…";
+    form.querySelector("button").textContent = form.id === "budget-form" ? "กำลังค้นหา…" : "กำลังวิเคราะห์…";
   });
 }
 upload.addEventListener("submit", () => {
   upload.action = "?" + new URLSearchParams(new FormData(settings));
 });
+
 {% if live %}
-setTimeout(() => {
-  if (!editing && !document.hidden) window.location.replace({{ refresh_url|tojson }});
-}, {{ refresh }} * 1000);
-document.addEventListener("visibilitychange", () => {
-  if (!editing && !document.hidden && Date.now() >= refreshAfter)
-    window.location.replace({{ refresh_url|tojson }});
+const refreshToggle = document.getElementById("pause-refresh");
+let paused = false;
+try { paused = sessionStorage.getItem("pauseDashboardRefresh") === "yes"; } catch {}
+refreshToggle.hidden = false;
+refreshToggle.setAttribute("aria-pressed", String(paused));
+refreshToggle.addEventListener("click", () => {
+  paused = !paused;
+  refreshToggle.setAttribute("aria-pressed", String(paused));
+  try { sessionStorage.setItem("pauseDashboardRefresh", paused ? "yes" : "no"); } catch {}
 });
 const refreshAfter = Date.now() + {{ refresh }} * 1000;
+function refreshWhenIdle() {
+  if (!paused && !editing && !document.hidden && document.activeElement === document.body) {
+    window.location.replace({{ refresh_url|tojson }});
+  }
+}
+setTimeout(refreshWhenIdle, {{ refresh }} * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (Date.now() >= refreshAfter) refreshWhenIdle();
+});
 {% endif %}
 {% if not error %}
 function chart(id, series, colors, format) {
   const canvas = document.getElementById(id);
   const ctx = canvas.getContext("2d");
+  const theme = getComputedStyle(canvas);
+  const color = token => theme.getPropertyValue(token).trim();
   const values = series.flat();
   const low = Math.min(...values);
   const range = Math.max(...values) - low || 1;
@@ -216,22 +199,22 @@ function chart(id, series, colors, format) {
     ctx.scale(ratio, ratio);
     const plotWidth = Math.max(1, width - 70);
     const plotHeight = height - 24;
-    ctx.font = "12px system-ui";
+    ctx.font = "13px system-ui";
     for (let i = 0; i <= 4; i++) {
       const y = 12 + plotHeight * i / 4;
-      ctx.strokeStyle = "#2a394f";
+      ctx.strokeStyle = color("--divider");
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(plotWidth, y);
       ctx.stroke();
-      ctx.fillStyle = "#a4b3c9";
+      ctx.fillStyle = color("--muted");
       ctx.fillText(format(low + range * (1 - i / 4)), plotWidth + 8, y + 4);
     }
     series.forEach((line, index) => {
-      ctx.strokeStyle = colors[index];
+      ctx.strokeStyle = color(colors[index]);
       ctx.lineWidth = 2;
-      ctx.setLineDash(index === 2 ? [4, 4] : []);
+      ctx.setLineDash(index === 2 ? [2, 4] : index === 1 ? [8, 5] : []);
       ctx.beginPath();
       line.forEach((value, i) => {
         const x = i * plotWidth / Math.max(1, line.length - 1);
@@ -244,8 +227,8 @@ function chart(id, series, colors, format) {
   };
   new ResizeObserver(render).observe(canvas);
 }
-chart("price", [{{ prices|tojson }}], ["#78ebbd"], value => Math.round(value).toLocaleString("en"));
-chart("equity", {{ curves|tojson }}, ["#78ebbd", "#90b8fc", "#ffd28a"],
+chart("price", [{{ prices|tojson }}], ["--primary"], value => value.toLocaleString("en", {maximumFractionDigits: {{ 0 if price >= 1000 else 2 }}}));
+chart("equity", {{ curves|tojson }}, ["--primary", "--secondary", "--warm"],
       value => ((value - 1) * 100).toFixed(1) + "%");
 {% endif %}
 </script>
