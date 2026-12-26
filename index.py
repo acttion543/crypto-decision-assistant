@@ -14,6 +14,23 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
 
+def signal_explanation(score, holding, buy, sell):
+    threshold = sell if holding else buy
+    reached = score <= threshold / 100 if holding else score >= threshold / 100
+    if holding:
+        signal = "พิจารณาขาย" if reached else "ถือ"
+        reason = "คะแนนลงถึงเกณฑ์ขายหรือต่ำกว่า" if reached else "คะแนนยังสูงกว่าเกณฑ์ขาย"
+        rule = "เกณฑ์ขาย"
+        position = "คุณระบุว่าถืออยู่"
+    else:
+        signal = "พิจารณาซื้อ" if reached else "รอ"
+        reason = "คะแนนถึงเกณฑ์ซื้อหรือสูงกว่า" if reached else "คะแนนยังต่ำกว่าเกณฑ์ซื้อ"
+        rule = "เกณฑ์ซื้อ"
+        position = "คุณระบุว่ายังไม่ได้ถือ"
+    threshold_text = f"{threshold:.2f}".rstrip("0").rstrip(".")
+    return signal, f"{position} และ{reason} ({rule} {threshold_text}%)"
+
+
 @app.template_filter("paper_time")
 def paper_time(value):
     return pd.Timestamp(value, unit="s", tz="UTC").strftime("%d %b %Y %H:%M UTC")
@@ -101,16 +118,12 @@ def dashboard():
             data = pd.read_csv(uploaded, nrows=10001)
             if len(data) > 10000:
                 raise ValueError("รองรับ CSV สูงสุด 10,000 แถว")
-            frame, test, score = predict(data, daily=daily)
+            frame, test, score, factors = predict(data, daily=daily, with_factors=True)
             source = "ไฟล์ CSV"
         else:
-            source, frame, test, score = live_prediction(symbol)
+            source, frame, test, score, factors = live_prediction(symbol)
 
-        signal = "ถือ" if holding else "รอ"
-        if holding and score <= sell / 100:
-            signal = "พิจารณาขาย"
-        elif not holding and score >= buy / 100:
-            signal = "พิจารณาซื้อ"
+        signal, reason = signal_explanation(score, holding, buy, sell)
         cost = (fee + slippage) / 100
         curve, trades = simulate(test, buy / 100, sell / 100, cost)
         metrics = evaluate(test, curve)
@@ -124,6 +137,15 @@ def dashboard():
         if amount is not None and rate is not None:
             options = budget_options(asset_type, amount, cost, rate)
         latest = frame.iloc[-1]
+        unit = "วันซื้อขาย" if daily else "ชั่วโมง"
+        medium, long = (5, 20) if daily else (6, 24)
+        observations = {
+            "return_short": (f"ผลตอบแทนย้อนหลัง 1 {unit}", f"{latest.return_short:+.2%}"),
+            "return_medium": (f"ผลตอบแทนย้อนหลัง {medium} {unit}", f"{latest.return_medium:+.2%}"),
+            "return_long": (f"ผลตอบแทนย้อนหลัง {long} {unit}", f"{latest.return_long:+.2%}"),
+            "volatility": (f"ความผันผวนในช่วง {long} {unit}", f"{latest.volatility:.2%}"),
+            "volume_ratio": (f"ปริมาณซื้อขายเทียบค่าเฉลี่ย {long} {unit}", f"{latest.volume_ratio:.2f} เท่า"),
+        }
         now = pd.Timestamp.now(tz="UTC")
         closed_at = latest.timestamp if daily else latest.timestamp + pd.Timedelta(hours=1)
         if not uploaded and not daily and closed_at != now.floor("h"):
@@ -135,7 +157,8 @@ def dashboard():
         date_format = "%d %b %Y" if daily else "%d %b %Y %H:%M UTC"
         return render_template(
             "dashboard.html", **context, buy=buy, sell=sell, fee=fee, slippage=slippage,
-            source=source, live=not uploaded, signal=signal, score=score, refresh=refresh,
+            source=source, live=not uploaded, signal=signal, score=score, reason=reason, refresh=refresh,
+            drivers=[(*observations[name], effect > 0) for name, effect in factors],
             timestamp=dates.iloc[-1].strftime(date_format),
             price=latest.close * price_factor, trades=trades, result=curve.iloc[-1] - 1,
             rate=rate, attribution=attribution, price_currency=currency if rate else native,

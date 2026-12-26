@@ -144,6 +144,10 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .context { margin-block-end: .75rem; color: var(--muted); font-size: .875rem; }
 .price, .signal { font-size: clamp(1.65rem, 5vw, 2.45rem); line-height: 1.35; font-weight: 750; font-variant-numeric: tabular-nums; }
 .score { margin-block: .6rem .3rem; }
+.signal-reason { margin-block: .9rem; padding: .85rem; border: 1px solid var(--divider); border-radius: .65rem; background: var(--field); }
+.signal-drivers { padding-inline-start: 1.25rem; margin: .25rem 0 .6rem; }
+.signal-drivers li + li { margin-top: .35rem; }
+.signal-drivers span { display: block; font-size: .875rem; }
 meter { display: block; inline-size: 100%; block-size: 1rem; margin-block-end: .5rem; }
 meter::-webkit-meter-bar { background: var(--field); border: 1px solid var(--border); }
 meter::-webkit-meter-optimum-value { background: var(--primary); }

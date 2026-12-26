@@ -175,7 +175,7 @@ def market_data(symbol, quote_only=False):
 @lru_cache(maxsize=len(ASSETS))
 def trained_model(symbol, source, candles):
     data = pd.DataFrame(candles, columns=["timestamp", "open", "close", "volume"])
-    return predict(data, daily=ASSETS[symbol][1] != "crypto")
+    return predict(data, daily=ASSETS[symbol][1] != "crypto", with_factors=True)
 
 
 def live_prediction(symbol):

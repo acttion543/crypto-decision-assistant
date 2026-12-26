@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 try:
-    from xgboost import XGBClassifier
+    from xgboost import DMatrix, XGBClassifier
 except ModuleNotFoundError as error:
     if error.name != "xgboost":
         raise
@@ -84,7 +84,7 @@ def chronological_splits(labeled, daily):
         yield train, test
 
 
-def predict(data, daily=False):
+def predict(data, daily=False, with_factors=False):
     frame = prepare(data, daily=daily)
     labeled = frame.dropna(subset=["exit"])
     predictions = []
@@ -93,12 +93,26 @@ def predict(data, daily=False):
         test["prior"] = (train["exit"] > train["entry"]).mean()
         test["momentum"] = test["return_short" if daily else "return_long"] > 0
         predictions.append(test)
-    return frame, pd.concat(predictions, ignore_index=True), latest_score(frame)
+    backtest = pd.concat(predictions, ignore_index=True)
+    if with_factors:
+        score, factors = latest_score(frame, with_factors=True)
+        return frame, backtest, score, factors
+    return frame, backtest, latest_score(frame)
 
 
-def latest_score(frame):
+def latest_score(frame, with_factors=False):
     labeled = frame.dropna(subset=["exit"])
-    return float(fit(labeled).predict_proba(frame.iloc[[-1]][FEATURES])[0, 1])
+    model = fit(labeled)
+    sample = frame.iloc[[-1]][FEATURES]
+    score = float(model.predict_proba(sample)[0, 1])
+    if not with_factors:
+        return score
+    if XGBClassifier is None:
+        return score, []
+    # The last contribution is the model baseline, not an input feature.
+    contributions = model.get_booster().predict(DMatrix(sample, nthread=2), pred_contribs=True)[0, :-1]
+    factors = sorted(zip(FEATURES, contributions), key=lambda item: abs(item[1]), reverse=True)
+    return score, [(name, float(effect)) for name, effect in factors[:3] if abs(effect) > 1e-6]
 
 
 def evaluate(test, curve):

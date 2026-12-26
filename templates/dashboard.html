@@ -87,6 +87,21 @@
     <p class="signal {{ 'buy' if signal == 'พิจารณาซื้อ' else 'sell' if signal == 'พิจารณาขาย' else 'wait' }}">{{ signal }}</p>
     <p class="score">คะแนนฝั่งขึ้นใน {{ horizon_label }} <strong>{{ "%.1f"|format(score * 100) }}%</strong></p>
     <meter min="0" max="1" value="{{ score }}" aria-label="คะแนนฝั่งขึ้นใน {{ horizon_label }}">{{ score }}</meter>
+    <div class="signal-reason">
+      <h3>ทำไมระบบจึงขึ้นสัญญาณนี้</h3>
+      <p>{{ reason }}</p>
+      {% if drivers %}
+      <details>
+        <summary>ดูปัจจัยที่มีผลต่อคะแนน AI รอบนี้</summary>
+        <ul class="signal-drivers">
+          {% for label, value, raises in drivers %}
+          <li>{{ label }} <strong>{{ value }}</strong> <span class="{{ 'positive' if raises else 'negative' }}">{{ 'ดันคะแนนฝั่งขึ้น' if raises else 'กดคะแนนฝั่งขึ้น' }}</span></li>
+          {% endfor %}
+        </ul>
+        <p class="helper">แสดงปัจจัยหลักจากวิธี TreeSHAP สำหรับรอบนี้ ค่าตลาดกับทิศทางผลต่อคะแนนอาจต่างกัน เพราะโมเดลพิจารณาข้อมูลหลายตัวร่วมกัน</p>
+      </details>
+      {% endif %}
+    </div>
     <p class="helper">คะแนนยังไม่ได้ปรับเทียบเป็นความน่าจะเป็น ค่าธรรมเนียมมีผลกับงบและผลจำลอง ส่วนสัญญาณใช้เกณฑ์คะแนน</p>
     <p class="helper">ทดสอบ {{ metrics.count }} รอบ · AI ทายทิศทางถูก {{ "%.1f"|format(metrics.accuracy * 100) }}% เทียบกับการทายตามรอบก่อน {{ "%.1f"|format(metrics.momentum * 100) }}%</p>
     {% if metrics.brier >= metrics.prior_brier %}
