@@ -1,73 +1,188 @@
 <!doctype html>
 <html lang="th">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ผู้ช่วยตัดสินใจ BTC/USDT</title>
+<title>BTC/USDT · ผู้ช่วยตัดสินใจ</title>
 <style>
-body{background:#101820;color:#e7f1f2;font:16px system-ui;margin:0}
-main{max-width:900px;margin:auto;padding:36px 20px}
-h1{margin-bottom:4px} p{line-height:1.6}
-form,section{background:#172530;border:1px solid #304652;border-radius:12px;padding:18px;margin:16px 0}
-.row{display:flex;flex-wrap:wrap;gap:16px;margin:14px 0}
-label{display:grid;gap:6px} input,button{font:inherit}
-input[type=number]{width:6em;padding:5px} button{padding:8px 15px;background:#7de5bd;color:#10271f;border:0;border-radius:5px}
-canvas{width:100%;height:auto;background:#101820;border-radius:6px}
-.error{color:#ffb4ae} .signal{color:#7de5bd}
+:root{color-scheme:dark;--bg:#0b1019;--panel:#111a28;--line:#263246;--text:#eef4ff;--muted:#a4b3c9;--mint:#78ebbd;--amber:#ffd28a;--red:#ff9eaa;--blue:#90b8fc}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 10% 0%,#17253c,transparent 56%),var(--bg);color:var(--text);font:16px/1.55 "Noto Sans Thai",system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:24px clamp(16px,4vw,48px) 56px}
+header,.heading,.chart-footer,.metrics{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:24px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650}
+.mark{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#28251c;color:var(--amber);font-size:25px}
+h1,h2,p{margin:0} h1{font-size:clamp(28px,5vw,43px);line-height:1.2} h2{font-size:19px}
+.muted,small{color:var(--muted)} .status{border:1px solid var(--line);border-radius:99px;padding:5px 12px;color:var(--muted)}
+.status.live{color:var(--mint);background:#142c28}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:16px;margin:20px 0 16px;align-items:start}
+.card{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,24px)}
+.price,.signal{font-size:clamp(24px,4vw,38px);font-weight:730;line-height:1.25;margin-top:3px;font-variant-numeric:tabular-nums}
+.positive,.buy{color:var(--mint)} .negative,.sell{color:var(--red)} .wait{color:var(--amber)}
+canvas{display:block;width:100%;height:200px;margin:12px 0 2px}
+.chart-footer{color:var(--muted);font-size:13px;gap:6px}
+.metrics{justify-content:flex-start;gap:12px;margin:14px 0}
+.metric{flex:1;min-width:135px;background:#0d1520;border-radius:12px;padding:12px}
+.metric strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+meter{width:100%;height:13px;accent-color:var(--mint)} .score{margin-top:14px}
+form{margin-top:16px} details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;font-weight:600}
+label{display:grid;gap:4px;color:var(--muted);font-size:14px;min-width:0}
+.position{display:flex;align-items:center;min-height:44px;gap:9px;color:var(--text)}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--mint)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+input[type=number],input[type=file]{font:inherit;width:100%;min-height:44px;background:#0b1420;color:var(--text);border:1px solid #40516a;border-radius:8px;padding:7px}
+button,a.button{font:inherit;font-weight:650;display:inline-flex;justify-content:center;align-items:center;min-height:44px;border-radius:9px;padding:8px 13px;cursor:pointer;text-decoration:none}
+button{width:100%;background:var(--mint);border:0;color:#092319;margin-top:12px}
+button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;border:1px solid #41516b}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+.error{margin:16px 0;color:var(--red);border-color:#633e4b}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:13px;height:3px;margin:0 6px 3px 0;background:currentColor}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.controls{grid-row:1} canvas{height:170px}.metric{min-width:115px}}
 </style>
+</head>
+<body>
 <main>
-<h1>ผู้ช่วยตัดสินใจ BTC/USDT</h1>
-<p>XGBoost · Spot · กรอบเวลา 24 ชั่วโมง</p>
-<form method="post" enctype="multipart/form-data">
-<label>ไฟล์ CSV <input type="file" name="data" accept=".csv"></label>
-<p>ใช้แท่งรายชั่วโมงที่ปิดแล้ว 1,000–10,000 แถว พร้อมคอลัมน์ timestamp, open, close, volume อัปโหลดไฟล์อีกครั้งเมื่อเปลี่ยนค่าทดสอบ</p>
-<div class="row">
-<label>เกณฑ์ซื้อ (%)<input type="number" name="buy" min="0" max="100" step="0.1" value="{{ buy }}" required></label>
-<label>เกณฑ์ขาย (%)<input type="number" name="sell" min="0" max="100" step="0.1" value="{{ sell }}" required></label>
-<label>ค่าธรรมเนียม (%)<input type="number" name="fee" min="0" max="10" step="0.01" value="{{ fee }}" required></label>
-<label>Slippage (%)<input type="number" name="slippage" min="0" max="10" step="0.01" value="{{ slippage }}" required></label>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true">₿</span><span>BTC / USDT</span></div>
+  {% if source %}<span class="status {{ 'live' if live else '' }}">{{ source }} · Spot · 1 ชม.</span>{% endif %}
+</header>
+<div class="heading">
+  <div><h1>ผู้ช่วยตัดสินใจซื้อขาย</h1><p class="muted">สัญญาณจาก XGBoost ในกรอบ 24 ชั่วโมง</p></div>
+  {% if refresh_url %}<a class="button" href="{{ refresh_url }}">รีเฟรชข้อมูลตลาด</a>{% endif %}
 </div>
-<p><label style="display:inline"><input type="checkbox" name="holding" {{ 'checked' if holding else '' }}> ตอนนี้ถือ BTC อยู่</label></p>
-<button>วิเคราะห์สัญญาณ</button>
-</form>
-{% if error %}
-<p class="error">{{ error }}</p>
-{% else %}
-<section>
-{% if demo %}<p>กำลังใช้ข้อมูลจำลอง</p>{% endif %}
-<h2 class="signal">{{ signal }}</h2>
-<p>คะแนนฝั่งขึ้น {{ "%.1f"|format(score * 100) }}% · ราคาปิด {{ "{:,.2f}".format(price) }} USDT · {{ timestamp }}</p>
-<p>คะแนนโมเดลยังไม่ได้ปรับเทียบเป็นความน่าจะเป็นจริง</p>
-<canvas id="price" width="780" height="230" role="img" aria-label="กราฟราคาปิด"></canvas>
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+<div class="grid">
+  {% if not error %}
+  <section class="card" aria-labelledby="price-title">
+    <h2 id="price-title">ราคาปิดแท่งล่าสุด</h2>
+    <p class="price">{{ "{:,.2f}".format(price) }} <small>USDT</small></p>
+    <p><strong class="{{ 'positive' if change >= 0 else 'negative' }}">{{ "%+.2f"|format(change * 100) }}%</strong> <span class="muted">ใน 24 ชม.</span></p>
+    <canvas id="price" role="img" aria-label="กราฟราคาปิด BTC/USDT ย้อนหลัง 7 วัน"></canvas>
+    <div class="chart-footer"><span>{{ price_dates[0] }}</span><span>{{ price_dates[-1] }}</span></div>
+    <p><small>เวลาปิดแท่งล่าสุด {{ timestamp }}</small></p>
+  </section>
+  {% endif %}
+  <section class="card controls" aria-labelledby="signal-title">
+    <h2 id="signal-title">{{ 'สัญญาณล่าสุด' if not error else 'ตั้งค่าการวิเคราะห์' }}</h2>
+    {% if not error %}
+    <p class="signal {{ 'buy' if signal == 'พิจารณาซื้อ' else 'sell' if signal == 'พิจารณาขาย' else 'wait' }}">{{ signal }}</p>
+    <p class="score">คะแนนฝั่งขึ้น <strong>{{ "%.1f"|format(score * 100) }}%</strong></p>
+    <meter min="0" max="1" value="{{ score }}" aria-label="คะแนนฝั่งขึ้น">{{ score }}</meter>
+    <p><small>คะแนนจากโมเดลใช้ประกอบการตัดสินใจและยังไม่ได้ปรับเทียบเป็นความน่าจะเป็น</small></p>
+    {% endif %}
+    <form method="get" action="{{ url_for('dashboard') }}" id="settings">
+      <label class="position"><input type="checkbox" name="holding" {{ 'checked' if holding else '' }}> ตอนนี้ถือ BTC อยู่</label>
+      <details>
+        <summary>เกณฑ์และต้นทุน</summary>
+        <div class="fields">
+          <label>เกณฑ์ซื้อ (%)<input type="number" name="buy" min="0" max="100" step="0.1" value="{{ buy }}" required></label>
+          <label>เกณฑ์ขาย (%)<input type="number" name="sell" min="0" max="100" step="0.1" value="{{ sell }}" required></label>
+          <label>ค่าธรรมเนียมต่อขา (%)<input type="number" name="fee" min="0" max="10" step="0.01" value="{{ fee }}" required></label>
+          <label>Slippage ต่อขา (%)<input type="number" name="slippage" min="0" max="10" step="0.01" value="{{ slippage }}" required></label>
+        </div>
+      </details>
+      <button>อัปเดตสัญญาณจากตลาด</button>
+    </form>
+    <details>
+      <summary>วิเคราะห์จากไฟล์ CSV</summary>
+      <form method="post" enctype="multipart/form-data" id="upload">
+        <label>แท่งรายชั่วโมงที่ปิดแล้ว 1,000–10,000 แถว
+          <input type="file" name="data" accept=".csv,text/csv" required>
+        </label>
+        <small>คอลัมน์ timestamp, open, close, volume</small>
+        <button>วิเคราะห์ไฟล์</button>
+      </form>
+    </details>
+  </section>
+</div>
+{% if not error %}
+<section class="card" aria-labelledby="test-title">
+  <h2 id="test-title">ผลทดสอบย้อนหลัง</h2>
+  <p class="muted">ทดสอบทีละ 24 ชั่วโมง รวมค่าธรรมเนียมและ slippage ตามที่ตั้งไว้</p>
+  <div class="metrics">
+    <div class="metric"><span class="muted">กลยุทธ์</span><strong>{{ "%+.2f"|format(result["AI strategy"] * 100) }}%</strong></div>
+    <div class="metric"><span class="muted">ซื้อถือ</span><strong>{{ "%+.2f"|format(result["Buy & hold"] * 100) }}%</strong></div>
+    <div class="metric"><span class="muted">ครั้งที่ซื้อหรือขาย</span><strong>{{ trades }}</strong></div>
+  </div>
+  <div class="legend"><span style="color:var(--mint)">กลยุทธ์</span><span style="color:var(--blue)">ซื้อถือ</span><span style="color:var(--amber)">เงินสด</span></div>
+  <canvas id="equity" role="img" aria-label="กราฟเปรียบเทียบมูลค่าพอร์ตของกลยุทธ์ ซื้อถือ และเงินสด"></canvas>
 </section>
-<section>
-<h2>ผลทดสอบย้อนหลัง</h2>
-<p>กลยุทธ์ {{ "%+.2f"|format(result["AI strategy"] * 100) }}% · ซื้อถือ {{ "%+.2f"|format(result["Buy & hold"] * 100) }}% · ซื้อหรือขาย {{ trades }} ครั้ง</p>
-<p><span style="color:#7de5bd">กลยุทธ์</span> · <span style="color:#90b8fc">ซื้อถือ</span> · <span style="color:#e2b78c">เงินสด</span></p>
-<canvas id="equity" width="780" height="230" role="img" aria-label="กราฟมูลค่าพอร์ตจากการทดสอบย้อนหลัง"></canvas>
-</section>
+{% endif %}
+</main>
 <script>
-function chart(id, series, colors) {
+const settings = document.getElementById("settings");
+const upload = document.getElementById("upload");
+let editing = false;
+for (const form of [settings, upload]) {
+  form.addEventListener("input", () => { editing = true; });
+  form.addEventListener("submit", () => {
+    form.querySelector("button").textContent = "กำลังวิเคราะห์…";
+  });
+}
+upload.addEventListener("submit", () => {
+  upload.action = "?" + new URLSearchParams(new FormData(settings));
+});
+{% if live %}
+setTimeout(() => {
+  if (!editing && !document.hidden) window.location.replace({{ refresh_url|tojson }});
+}, {{ refresh }} * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!editing && !document.hidden && Date.now() >= refreshAfter)
+    window.location.replace({{ refresh_url|tojson }});
+});
+const refreshAfter = Date.now() + {{ refresh }} * 1000;
+{% endif %}
+{% if not error %}
+function chart(id, series, colors, format) {
   const canvas = document.getElementById(id);
   const ctx = canvas.getContext("2d");
   const values = series.flat();
   const low = Math.min(...values);
   const range = Math.max(...values) - low || 1;
-  series.forEach((line, index) => {
-    ctx.strokeStyle = colors[index];
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    line.forEach((value, i) => {
-      const x = 15 + i * (canvas.width - 30) / Math.max(1, line.length - 1);
-      const y = canvas.height - 15 - (value - low) * (canvas.height - 30) / range;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+  const render = () => {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    ctx.scale(ratio, ratio);
+    const plotWidth = Math.max(1, width - 70);
+    const plotHeight = height - 24;
+    ctx.font = "12px system-ui";
+    for (let i = 0; i <= 4; i++) {
+      const y = 12 + plotHeight * i / 4;
+      ctx.strokeStyle = "#2a394f";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(plotWidth, y);
+      ctx.stroke();
+      ctx.fillStyle = "#a4b3c9";
+      ctx.fillText(format(low + range * (1 - i / 4)), plotWidth + 8, y + 4);
+    }
+    series.forEach((line, index) => {
+      ctx.strokeStyle = colors[index];
+      ctx.lineWidth = 2;
+      ctx.setLineDash(index === 2 ? [4, 4] : []);
+      ctx.beginPath();
+      line.forEach((value, i) => {
+        const x = i * plotWidth / Math.max(1, line.length - 1);
+        const y = height - 12 - (value - low) * plotHeight / range;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
     });
-    ctx.stroke();
-  });
+  };
+  new ResizeObserver(render).observe(canvas);
 }
-chart("price", [{{ prices|tojson }}], ["#7de5bd"]);
-chart("equity", {{ curves|tojson }}, ["#7de5bd", "#90b8fc", "#e2b78c"]);
-</script>
+chart("price", [{{ prices|tojson }}], ["#78ebbd"], value => Math.round(value).toLocaleString("en"));
+chart("equity", {{ curves|tojson }}, ["#78ebbd", "#90b8fc", "#ffd28a"],
+      value => ((value - 1) * 100).toFixed(1) + "%");
 {% endif %}
-</main>
+</script>
+</body>
 </html>
