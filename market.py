@@ -2,6 +2,7 @@ import json
 import logging
 from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal, ROUND_CEILING
 from functools import lru_cache
 from threading import Lock
 from time import monotonic
@@ -13,7 +14,7 @@ import pandas as pd
 from model import predict
 
 HOUR_MS = 3_600_000
-HISTORY = 1500
+HISTORY = 6000
 ASSETS = {
     "BTC": ("Bitcoin", "crypto"),
     "ETH": ("Ethereum", "crypto"),
@@ -38,9 +39,10 @@ def get_json(url, **params):
         return json.load(response)
 
 
-def binance(base_url, end, pair):
+def binance(base_url, end, pair, count):
     rows = []
-    for limit in (1000, HISTORY - 1000):
+    for offset in range(0, count, 1000):
+        limit = min(1000, count - offset)
         page = get_json(
             f"{base_url}/api/v3/klines",
             symbol=pair, interval="1h", endTime=end - 1, limit=limit,
@@ -71,7 +73,7 @@ def crypto_minimum(base_url, pair, price):
         return None
 
 
-def crypto_market(symbol, end):
+def crypto_market(symbol, end, count=HISTORY):
     pair = f"{symbol}USDT"
     for name, base_url in (
         ("Binance", "https://data-api.binance.vision"),
@@ -79,10 +81,10 @@ def crypto_market(symbol, end):
     ):
         try:
             data = pd.DataFrame(
-                binance(base_url, end, pair), columns=["timestamp", "open", "close", "volume"],
+                binance(base_url, end, pair, count), columns=["timestamp", "open", "close", "volume"],
             )
             data = data.drop_duplicates("timestamp").sort_values("timestamp").tail(HISTORY)
-            expected = range(end - HISTORY * HOUR_MS, end, HOUR_MS)
+            expected = range(end - count * HOUR_MS, end, HOUR_MS)
             if data["timestamp"].tolist() != list(expected):
                 raise MarketUnavailable("Missing the latest closed candle or required history")
             data["timestamp"] = pd.to_datetime(data["timestamp"], unit="ms", utc=True)
@@ -119,7 +121,7 @@ def stock_market(symbol):
     return Market("Yahoo Finance", data, float(data["close"].iloc[-1]))
 
 
-def market_data(symbol):
+def market_data(symbol, quote_only=False):
     daily = ASSETS[symbol][1] == "stock"
     end = int(pd.Timestamp.now(tz="UTC").floor("h").timestamp() * 1000)
     with cache_locks[symbol]:
@@ -129,6 +131,9 @@ def market_data(symbol):
                 raise MarketUnavailable
             return previous[2]
         try:
+            if quote_only and not daily:
+                # Other rows in the budget list need one closed price, not a training set.
+                return crypto_market(symbol, end, count=1)
             market = stock_market(symbol) if daily else crypto_market(symbol, end)
         except (MarketUnavailable, OSError, ValueError, KeyError, IndexError, TypeError) as error:
             logger.warning("%s market unavailable: %s", symbol, error)
@@ -151,16 +156,20 @@ def live_prediction(symbol):
     return (source, *trained_model(symbol, source, candles))
 
 
-def budget_options(asset_type, budget, cost):
+def budget_options(asset_type, budget, cost, rate=1.0):
     symbols = [symbol for symbol, (_, category) in ASSETS.items() if category == asset_type]
 
     def estimate(symbol):
         try:
-            market = market_data(symbol)
+            market = market_data(symbol, quote_only=True)
         except MarketUnavailable:
             return symbol, None, None, None, False
-        minimum = None if market.minimum is None else float(market.minimum) * (1 + cost)
-        return symbol, float(market.frame["close"].iloc[-1]), market.source, minimum, (
+        minimum = None
+        if market.minimum is not None:
+            total = Decimal(str(market.minimum)) * Decimal(str(rate)) * (1 + Decimal(str(cost)))
+            minimum = float(total.quantize(Decimal("0.01"), rounding=ROUND_CEILING))
+        price = float(market.frame["close"].iloc[-1]) * rate
+        return symbol, price, market.source, minimum, (
             minimum is not None and budget >= minimum
         )
 

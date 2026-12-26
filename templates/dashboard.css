@@ -92,6 +92,12 @@ a { color: var(--secondary); }
 }
 .button:hover, button:hover { text-decoration: underline; }
 .button[aria-current], button[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); }
+.currency-picker { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.currency-picker .button { padding-inline: .7rem; }
+.currency-picker [aria-current] { background: var(--primary); color: var(--on-primary); }
+.evidence { display: inline-flex; align-items: center; min-height: 44px; }
+.price { overflow-wrap: anywhere; }
+.helper + .wait { margin-top: .65rem; }
 .primary {
   border-color: var(--primary);
   background: var(--primary);

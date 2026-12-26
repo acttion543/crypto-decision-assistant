@@ -17,24 +17,38 @@
 </header>
 <section class="panel budget-panel" aria-labelledby="budget-title">
   <h2 id="budget-title">เริ่มจากงบของคุณ</h2>
-  <p class="muted section-intro">เลือกตลาด แล้วกรอกงบเพื่อดูว่าตัวเลือกไหนซื้อขั้นต่ำได้</p>
+  <p class="muted section-intro">เลือกตลาดและหน่วยเงิน แล้วกรอกงบเพื่อดูว่าซื้อตัวไหนได้บ้าง</p>
   <nav class="market-picker" aria-label="เลือกตลาด">
-    <a class="button" href="{{ url_for('dashboard', symbol='AAPL') }}" {% if daily %}aria-current="true"{% endif %}>หุ้นสหรัฐ</a>
-    <a class="button" href="{{ url_for('dashboard', symbol='BTC') }}" {% if not daily %}aria-current="true"{% endif %}>คริปโต</a>
+    {% for target, label, active in [('AAPL', 'หุ้นสหรัฐ', daily), ('BTC', 'คริปโต', not daily)] %}
+    <a class="button" href="{{ url_for('dashboard', symbol=symbol if active else target, currency=currency, budget=budget, buy=buy, sell=sell, fee=fee, slippage=slippage, holding='on' if active and holding else none) }}" {% if active %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <h3 id="currency-title">หน่วยเงินที่ใช้ดูราคาและกรอกงบ</h3>
+  <nav class="currency-picker" aria-labelledby="currency-title">
+    {% for unit, label in [('THB', 'บาท (THB)'), ('USDT', 'USDT'), ('USD', 'USD')] %}
+    <a class="button" href="{{ url_for('dashboard', symbol=symbol, currency=unit, budget=budget if unit == currency else none, buy=buy, sell=sell, fee=fee, slippage=slippage, holding='on' if holding else none) }}" {% if unit == currency %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
   </nav>
   <form method="get" action="{{ url_for('dashboard', _anchor='budget-results') }}" class="budget-form" id="budget-form">
     <input type="hidden" name="symbol" value="{{ symbol }}">
+    <input type="hidden" name="currency" value="{{ currency }}">
     <input type="hidden" name="buy" value="{{ buy }}">
     <input type="hidden" name="sell" value="{{ sell }}">
     <input type="hidden" name="fee" value="{{ fee }}">
     <input type="hidden" name="slippage" value="{{ slippage }}">
     {% if holding %}<input type="hidden" name="holding" value="on">{% endif %}
     <label>งบที่มี ({{ currency }})
-      <input type="number" name="budget" value="{{ budget }}" min="0.01" max="100000000" step="0.01" inputmode="decimal" placeholder="{{ 'เช่น 250' if daily else 'เช่น 25' }}" aria-describedby="budget-help" required>
+      <input type="number" name="budget" value="{{ budget }}" min="0.01" max="100000000" step="0.01" inputmode="decimal" placeholder="{{ 'เช่น 1000' if currency == 'THB' else 'เช่น 250' if daily else 'เช่น 25' }}" aria-describedby="budget-help" required>
     </label>
     <button class="primary">ดูตัวเลือกตามงบ</button>
   </form>
   <small class="help" id="budget-help">{{ 'เทียบกับราคาปิดของหุ้น 1 หุ้น รวมต้นทุนที่ตั้งไว้' if daily else 'เทียบกับยอดซื้อขั้นต่ำรวมต้นทุน เหรียญซื้อเป็นเศษหน่วยได้' }}</small>
+  {% if not error and rate is none %}
+  <p class="error" role="alert">ดึงอัตราแลกเปลี่ยนไม่ได้ จึงพักการคัดตามงบไว้ก่อน กราฟใช้ {{ native }} เลือก {{ native }} เพื่อกรอกงบโดยตรงได้</p>
+  {% elif attribution %}
+  <p class="helper">1 {{ native }} ≈ {{ "%.5f"|format(rate) }} {{ currency }} · {{ attribution }}</p>
+  <p class="helper">เป็นราคาอ้างอิงก่อนรวมค่าแลกเงิน</p>
+  {% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <section class="option-area" aria-labelledby="budget-results">
     {% if options %}
@@ -50,7 +64,7 @@
           {% if minimum is not none %}<p class="helper">งบขั้นต่ำประมาณ {{ "{:,.2f}".format(minimum) }} {{ currency }}</p>{% endif %}
           {% if last_price is not none %}<p class="helper">ราคาปิด {{ "{:,.2f}".format(last_price) }} {{ currency }} · {{ feed }}</p>{% endif %}
         </div>
-        <a class="button" href="{{ url_for('dashboard', symbol=item, budget=budget, buy=buy, sell=sell, fee=fee, slippage=slippage, _anchor='signal-title') }}">ดูสัญญาณ {{ item }}</a>
+        <a class="button" href="{{ url_for('dashboard', symbol=item, currency=currency, budget=budget, buy=buy, sell=sell, fee=fee, slippage=slippage, holding='on' if item == symbol and holding else none, _anchor='signal-title') }}">ดูสัญญาณ {{ item }}</a>
       </li>
       {% endfor %}
     </ul>
@@ -58,7 +72,7 @@
     <h3 id="budget-results" tabindex="-1">เลือกดูสัญญาณรายตัว</h3>
     <nav class="symbols" aria-label="สินทรัพย์ในตลาดที่เลือก">
       {% for item, info in assets.items() if info[1] == ('stock' if daily else 'crypto') %}
-      <a class="button" href="{{ url_for('dashboard', symbol=item, _anchor='signal-title') }}" {% if item == symbol %}aria-current="page"{% endif %} aria-label="{{ item }} · {{ info[0] }}">{{ item }}</a>
+      <a class="button" href="{{ url_for('dashboard', symbol=item, currency=currency, buy=buy, sell=sell, fee=fee, slippage=slippage, holding='on' if item == symbol and holding else none, _anchor='signal-title') }}" {% if item == symbol %}aria-current="page"{% endif %} aria-label="{{ item }} · {{ info[0] }}">{{ item }}</a>
       {% endfor %}
     </nav>
     {% endif %}
@@ -66,16 +80,22 @@
 </section>
 <div class="analysis-area">
   <section class="panel" aria-labelledby="signal-title">
-    <p class="context">{{ asset_label }} · {{ name }}</p>
+    <p class="context">{{ asset_label }} · {{ name }}{% if source and not live %} · ข้อมูลจาก CSV{% endif %}</p>
     <h2 id="signal-title" tabindex="-1">{{ 'สัญญาณจาก AI' if not error else 'ตั้งค่าการวิเคราะห์' }}</h2>
     {% if not error %}
     <p class="signal {{ 'buy' if signal == 'พิจารณาซื้อ' else 'sell' if signal == 'พิจารณาขาย' else 'wait' }}">{{ signal }}</p>
     <p class="score">คะแนนฝั่งขึ้นใน {{ horizon_label }} <strong>{{ "%.1f"|format(score * 100) }}%</strong></p>
     <meter min="0" max="1" value="{{ score }}" aria-label="คะแนนฝั่งขึ้นใน {{ horizon_label }}">{{ score }}</meter>
-    <p class="helper">คะแนนนี้เป็นค่าที่โมเดลประเมิน ยังไม่ใช่โอกาสที่ราคาจะขึ้นจริง</p>
+    <p class="helper">คะแนนยังไม่ได้ปรับเทียบเป็นความน่าจะเป็น ค่าธรรมเนียมมีผลกับงบและผลจำลอง ส่วนสัญญาณใช้เกณฑ์คะแนน</p>
+    <p class="helper">ทดสอบ {{ metrics.count }} รอบ · AI ทายทิศทางถูก {{ "%.1f"|format(metrics.accuracy * 100) }}% เทียบกับการทายตามรอบก่อน {{ "%.1f"|format(metrics.momentum * 100) }}%</p>
+    {% if metrics.brier >= metrics.prior_brier %}
+    <p class="wait">คะแนน AI คลาดเคลื่อนพอ ๆ กับหรือมากกว่าการใช้สัดส่วนราคาขึ้นในอดีต</p>
+    {% endif %}
+    <a class="evidence" href="#test-title">ดูผลทดสอบและวิธีวัด</a>
     {% endif %}
     <form method="get" action="{{ url_for('dashboard') }}" id="settings">
       <input type="hidden" name="symbol" value="{{ symbol }}">
+      <input type="hidden" name="currency" value="{{ currency }}">
       <input type="hidden" name="budget" value="{{ budget }}">
       <label class="position"><input type="checkbox" name="holding" aria-describedby="position-help" {{ 'checked' if holding else '' }}> ตอนนี้ฉันมี {{ symbol }} อยู่</label>
       <small class="form-help" id="position-help">ถ้ามีอยู่ แอปจะแสดงสัญญาณถือหรือพิจารณาขาย ถ้ายังไม่มี จะแสดงรอหรือพิจารณาซื้อ</small>
@@ -108,7 +128,7 @@
         <label>{{ 'ราคาปิดรายวัน 400–10,000 แถว' if daily else 'แท่งรายชั่วโมงที่ปิดแล้ว 1,000–10,000 แถว' }}
           <input type="file" name="data" accept=".csv,text/csv" required>
         </label>
-        <small>คอลัมน์ timestamp, open, close, volume</small>
+        <small>คอลัมน์ timestamp, open, close, volume ใช้ราคาใน {{ native }}</small>
         <button class="button action">วิเคราะห์ไฟล์</button>
       </form>
     </details>
@@ -118,11 +138,12 @@
   <section class="panel" aria-labelledby="price-title">
     <p class="context">{{ source }} · {{ market_label }}</p>
     <h2 id="price-title">ราคาปิดและกราฟ</h2>
-    <p class="price">{{ "{:,.2f}".format(price) }} <small>{{ currency }}</small></p>
+    <p class="price">{{ "{:,.2f}".format(price) }} <small>{{ price_currency }}</small></p>
+    {% if attribution %}<p class="helper">แปลงกราฟทั้งช่วงด้วยอัตราเดียวกัน ณ ตอนนี้</p>{% endif %}
     <p><strong class="{{ 'positive' if change >= 0 else 'negative' }}">{{ "%+.2f"|format(change * 100) }}%</strong> <span class="muted">{{ 'เทียบวันซื้อขายก่อนหน้า' if daily else 'ใน 24 ชม.' }}</span></p>
     <canvas id="price" role="img" aria-label="กราฟราคาปิด {{ asset_label }}" aria-describedby="price-range"></canvas>
     <div class="chart-footer helper"><span>{{ price_dates[0] }}</span><span>{{ price_dates[-1] }}</span></div>
-    <p class="helper" id="price-range">ในช่วงที่แสดง ราคาปิดต่ำสุด {{ "{:,.2f}".format(prices|min) }} สูงสุด {{ "{:,.2f}".format(prices|max) }} {{ currency }}</p>
+    <p class="helper" id="price-range">ในช่วงที่แสดง ราคาปิดต่ำสุด {{ "{:,.2f}".format(prices|min) }} สูงสุด {{ "{:,.2f}".format(prices|max) }} {{ price_currency }}</p>
     <p class="helper">{{ 'วันปิดตลาดล่าสุด (นิวยอร์ก)' if daily else 'เวลาปิดแท่งล่าสุด' }} {{ timestamp }}</p>
     <div class="market-actions">
       <a class="button" href="{{ refresh_url }}">รีเฟรชข้อมูลตลาด</a>
@@ -133,15 +154,31 @@
 </div>
 {% if not error %}
 <section class="panel" aria-labelledby="test-title">
-  <h2 id="test-title">ผลทดสอบย้อนหลัง</h2>
-  <p class="muted">ทดสอบทีละ {{ horizon_label }} รวมค่าธรรมเนียมและส่วนเผื่อราคาตามที่ตั้งไว้</p>
+  <h2 id="test-title" tabindex="-1">ผลทดสอบย้อนหลัง</h2>
+  <p class="muted">{{ test_start }} – {{ test_end }} · {{ metrics.count }} รอบ รอบละ {{ horizon_label }}</p>
+  <p class="helper">คำนวณผลตอบแทนใน {{ native }} รวมค่าธรรมเนียมและส่วนเผื่อราคา {{ "%.2f"|format(fee + slippage) }}% ต่อครั้ง</p>
   <dl class="metrics">
     <div><dt>กลยุทธ์</dt><dd>{{ "%+.2f"|format(result["AI strategy"] * 100) }}%</dd></div>
     <div><dt>ซื้อแล้วถือ</dt><dd>{{ "%+.2f"|format(result["Buy & hold"] * 100) }}%</dd></div>
+    <div><dt>พอร์ตกลยุทธ์ลดลงมากสุดจากจุดสูงสุด</dt><dd>{{ "%.2f"|format(metrics.drawdown * 100) }}%</dd></div>
     <div><dt>ครั้งที่ซื้อหรือขาย</dt><dd>{{ trades }}</dd></div>
   </dl>
   <div class="legend"><span class="strategy">กลยุทธ์</span><span class="baseline">ซื้อแล้วถือ</span><span class="cash">เงินสด</span></div>
   <canvas id="equity" role="img" aria-label="กราฟมูลค่าพอร์ตจำลองของกลยุทธ์ ซื้อแล้วถือ และเงินสด"></canvas>
+  <details>
+    <summary>AI แม่นแค่ไหน และฝึกอย่างไร</summary>
+    <p>ใช้ข้อมูล {{ "{:,}".format(history) }} แท่ง เริ่มฝึกจากช่วงแรกประมาณ 60% แล้วเลื่อนจุดทดสอบไปข้างหน้า ใช้ฝึกเฉพาะรอบที่ทราบผลแล้ว</p>
+    <p class="helper">วัดจากราคาเปิดครั้งถัดไปถึงราคาเปิดอีก {{ horizon_label }} ถัดจากนั้น แต่ละรอบทดสอบไม่ซ้อนกัน สัญญาณล่าสุดฝึกใหม่จากทุกแถวที่รู้ผลแล้ว</p>
+    {% if live %}<p class="helper">ช่วงทดสอบฝึกโมเดลใหม่ทุก {{ '20 วันซื้อขาย' if daily else '7 วัน' }}{% if not daily %} เก็บผลวันละหนึ่งครั้ง ส่วนหน้าเว็บอัปเดตทุกชั่วโมง{% endif %}</p>{% endif %}
+    <dl class="metrics">
+      <div><dt>AI ทายถูกที่เกณฑ์ 50%</dt><dd>{{ "%.1f"|format(metrics.accuracy * 100) }}%</dd></div>
+      <div><dt>ทายตามทิศทางรอบก่อน</dt><dd>{{ "%.1f"|format(metrics.momentum * 100) }}%</dd></div>
+      <div><dt>ทายฝั่งที่พบบ่อยในชุดฝึก</dt><dd>{{ "%.1f"|format(metrics.prior_accuracy * 100) }}%</dd></div>
+      <div><dt>ความคลาดเคลื่อนของคะแนน AI</dt><dd>{{ "%.4f"|format(metrics.brier) }}</dd></div>
+      <div><dt>ความคลาดเคลื่อนของสัดส่วนขึ้นในชุดฝึก</dt><dd>{{ "%.4f"|format(metrics.prior_brier) }}</dd></div>
+    </dl>
+    <p class="helper">Brier score วัดระยะห่างยกกำลังสองเฉลี่ยระหว่างคะแนน 0–1 กับผลจริง ยิ่งต่ำยิ่งดี ส่วนผลตอบแทนใช้เกณฑ์ซื้อขายที่คุณตั้ง การลองหลายเกณฑ์กับช่วงเดิมอาจทำให้ผลดูดีเกินจริง</p>
+  </details>
 </section>
 {% endif %}
 </main>
@@ -197,7 +234,7 @@ function chart(id, series, colors, format) {
     canvas.width = width * ratio;
     canvas.height = height * ratio;
     ctx.scale(ratio, ratio);
-    const plotWidth = Math.max(1, width - 70);
+    const plotWidth = Math.max(1, width - 90);
     const plotHeight = height - 24;
     ctx.font = "13px system-ui";
     for (let i = 0; i <= 4; i++) {

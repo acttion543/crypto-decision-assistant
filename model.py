@@ -33,6 +33,8 @@ def prepare(data, daily=False):
         raise ValueError(f"ข้อมูลราคาต้องมีอย่างน้อย {minimum:,} แถว")
     if frame["timestamp"].duplicated().any():
         raise ValueError("พบเวลาเปิดแท่งซ้ำ")
+    if daily and frame["timestamp"].dt.normalize().duplicated().any():
+        raise ValueError("ข้อมูลหุ้นต้องมีหนึ่งแถวต่อวันซื้อขาย")
     if not daily and not frame["timestamp"].diff().iloc[1:].eq(pd.Timedelta(hours=1)).all():
         raise ValueError("เวลาต้องต่อเนื่องทุกชั่วโมงและไม่มีแถวซ้ำ")
     columns = ["open", "close", "volume"]
@@ -56,7 +58,7 @@ def fit(train):
         raise ValueError("ชุดฝึกต้องมีทั้งช่วงที่ราคาขึ้นและช่วงที่ราคาลงหรือทรงตัว")
     if XGBClassifier is None:
         model = HistGradientBoostingClassifier(
-            max_iter=120, max_depth=3, learning_rate=0.04, random_state=42,
+            max_iter=120, max_depth=3, learning_rate=0.04, random_state=42, early_stopping=False,
         )
     else:
         model = XGBClassifier(
@@ -66,21 +68,49 @@ def fit(train):
     return model.fit(train[FEATURES], label)
 
 
+def chronological_splits(labeled, daily):
+    """Non-overlapping forecasts, ending at the most recent known outcome."""
+    horizon = 1 if daily else 24
+    first = int(len(labeled) * 0.6)
+    first += (len(labeled) - 1 - first) % horizon
+    # Bound work for long CSV histories. Typical live folds cover 20 or 7 decisions.
+    decisions = 20 if daily else 7
+    stride = max(decisions, int(np.ceil((len(labeled) - first) / (horizon * 24))))
+    for left in range(first, len(labeled), stride * horizon):
+        test = labeled.iloc[left:left + stride * horizon:horizon].copy()
+        cutoff = test["timestamp"].iloc[0]
+        # A prediction is issued after this bar closes. Its open is already known.
+        train = labeled.loc[labeled["exit_timestamp"] <= cutoff]
+        yield train, test
+
+
 def predict(data, daily=False):
     frame = prepare(data, daily=daily)
     labeled = frame.dropna(subset=["exit"])
-    start = int(len(labeled) * 0.6)
-    horizon, refit_every = (1, 20) if daily else (24, 168)
-    # Evaluate non-overlapping windows and only train on outcomes already known.
     predictions = []
-    for left in range(start, len(labeled), refit_every):
-        test = labeled.iloc[left:left + refit_every:horizon].copy()
-        train = labeled.iloc[:left - horizon - 1]
+    for train, test in chronological_splits(labeled, daily):
         test["score"] = fit(train).predict_proba(test[FEATURES])[:, 1]
+        test["prior"] = (train["exit"] > train["entry"]).mean()
+        test["momentum"] = test["return_short" if daily else "return_long"] > 0
         predictions.append(test)
     latest = frame.iloc[[-1]]
     latest_score = fit(labeled).predict_proba(latest[FEATURES])[0, 1]
     return frame, pd.concat(predictions, ignore_index=True), float(latest_score)
+
+
+def evaluate(test, curve):
+    up = test["exit"] > test["entry"]
+    equity = curve["AI strategy"]
+    peak = equity.cummax().clip(lower=1.0)
+    return {
+        "count": len(test),
+        "accuracy": ((test["score"] >= 0.5) == up).mean(),
+        "momentum": (test["momentum"] == up).mean(),
+        "prior_accuracy": ((test["prior"] >= 0.5) == up).mean(),
+        "brier": ((test["score"] - up.astype(float)) ** 2).mean(),
+        "prior_brier": ((test["prior"] - up.astype(float)) ** 2).mean(),
+        "drawdown": (equity / peak - 1).min(),
+    }
 
 
 def simulate(test, buy, sell, cost):

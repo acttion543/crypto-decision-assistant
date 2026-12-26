@@ -1,8 +1,9 @@
 import pandas as pd
 from flask import Flask, render_template, request, url_for
 
+from currency import conversion
 from market import ASSETS, MarketUnavailable, budget_options, live_prediction
-from model import predict, simulate
+from model import evaluate, predict, simulate
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
@@ -25,10 +26,15 @@ def dashboard():
     holding = request.values.get("holding") == "on"
     uploaded = request.files.get("data")
     budget = request.values.get("budget", "").strip()
+    native = "USD" if daily else "USDT"
+    # Bookmarks created before the currency picker used the market currency.
+    currency = request.values.get("currency", native if budget else "THB").upper()
+    if currency not in ("THB", "USDT", "USD"):
+        return "เลือกหน่วยเงิน THB, USDT หรือ USD", 400
     context = {
         "symbol": symbol, "name": name, "daily": daily, "assets": ASSETS,
         "asset_label": symbol if daily else f"{symbol} / USDT",
-        "currency": "USD" if daily else "USDT",
+        "currency": currency, "native": native,
         "market_label": "หุ้นสหรัฐ · รายวัน" if daily else "คริปโต Spot · รายชั่วโมง",
         "horizon_label": "1 วันทำการ" if daily else "24 ชั่วโมง",
         "holding": holding, "budget": budget,
@@ -59,6 +65,16 @@ def dashboard():
             signal = "พิจารณาซื้อ"
         cost = (fee + slippage) / 100
         curve, trades = simulate(test, buy / 100, sell / 100, cost)
+        metrics = evaluate(test, curve)
+        try:
+            rate, attribution = conversion(native, currency)
+        except (OSError, ValueError, TypeError, IndexError, KeyError, OverflowError):
+            app.logger.warning("Exchange rate unavailable for %s to %s", native, currency)
+            rate, attribution = None, ""
+        price_factor = rate if rate is not None else 1.0
+        options = None
+        if amount is not None and rate is not None:
+            options = budget_options(asset_type, amount, cost, rate)
         latest = frame.iloc[-1]
         now = pd.Timestamp.now(tz="UTC")
         closed_at = latest.timestamp if daily else latest.timestamp + pd.Timedelta(hours=1)
@@ -73,14 +89,18 @@ def dashboard():
             "dashboard.html", **context, buy=buy, sell=sell, fee=fee, slippage=slippage,
             source=source, live=not uploaded, signal=signal, score=score, refresh=refresh,
             timestamp=dates.iloc[-1].strftime(date_format),
-            price=latest.close, trades=trades, result=curve.iloc[-1] - 1,
+            price=latest.close * price_factor, trades=trades, result=curve.iloc[-1] - 1,
+            rate=rate, attribution=attribution, price_currency=currency if rate else native,
+            metrics=metrics, history=len(frame) + (20 if daily else 24),
+            test_start=test.timestamp.iloc[0].strftime("%d %b %Y"),
+            test_end=test.exit_timestamp.iloc[-1].strftime("%d %b %Y"),
             change=latest.return_short if daily else latest.return_long,
-            prices=price_data["close"].tolist(), price_dates=dates.dt.strftime(date_format).tolist(),
+            prices=(price_data["close"] * price_factor).tolist(),
+            price_dates=dates.dt.strftime(date_format).tolist(),
             curves=curve.values.T.tolist(),
-            options=budget_options(asset_type, amount, cost) if amount is not None else None,
-            amount=amount,
+            options=options, amount=amount,
             refresh_url=url_for("dashboard", symbol=symbol, buy=buy, sell=sell, fee=fee,
-                                slippage=slippage, budget=budget,
+                                slippage=slippage, budget=budget, currency=currency,
                                 **({"holding": "on"} if holding else {})),
         )
     except MarketUnavailable:
