@@ -19,9 +19,32 @@ ASSETS = {
     "BTC": ("Bitcoin", "crypto"),
     "ETH": ("Ethereum", "crypto"),
     "SOL": ("Solana", "crypto"),
+    "XRP": ("XRP", "crypto"),
+    "ADA": ("Cardano", "crypto"),
+    "DOGE": ("Dogecoin", "crypto"),
+    "LINK": ("Chainlink", "crypto"),
+    "AVAX": ("Avalanche", "crypto"),
     "AAPL": ("Apple", "stock"),
     "MSFT": ("Microsoft", "stock"),
     "NVDA": ("NVIDIA", "stock"),
+    "AMZN": ("Amazon", "stock"),
+    "JPM": ("JPMorgan Chase", "stock"),
+    "XOM": ("Exxon Mobil", "stock"),
+    "JNJ": ("Johnson & Johnson", "stock"),
+    "WMT": ("Walmart", "stock"),
+    "ADVANC": ("AIS", "thai"),
+    "AOT": ("Airports of Thailand", "thai"),
+    "BDMS": ("Bangkok Dusit Medical Services", "thai"),
+    "CPALL": ("CP All", "thai"),
+    "KBANK": ("Kasikornbank", "thai"),
+    "MINT": ("Minor International", "thai"),
+    "PTT": ("PTT", "thai"),
+    "SCC": ("Siam Cement", "thai"),
+}
+MARKETS = {
+    "crypto": ("คริปโต", "USDT", "UTC"),
+    "stock": ("หุ้นสหรัฐ", "USD", "America/New_York"),
+    "thai": ("หุ้นไทย", "THB", "Asia/Bangkok"),
 }
 Market = namedtuple("Market", "source frame minimum")
 logger = logging.getLogger(__name__)
@@ -96,11 +119,14 @@ def crypto_market(symbol, end, count=HISTORY):
 
 
 def stock_market(symbol):
+    category = ASSETS[symbol][1]
+    _, currency, exchange_tz = MARKETS[category]
+    ticker = f"{symbol}.BK" if category == "thai" else symbol
     result = get_json(
-        f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}", range="2y", interval="1d",
+        f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}", range="2y", interval="1d",
     )["chart"]["result"][0]
     meta = result["meta"]
-    if meta["currency"] != "USD" or meta["instrumentType"] != "EQUITY":
+    if meta["currency"] != currency or meta["instrumentType"] != "EQUITY":
         raise MarketUnavailable
     quotes = result["indicators"]["quote"][0]
     data = pd.DataFrame({
@@ -108,7 +134,6 @@ def stock_market(symbol):
         "open": quotes["open"], "close": quotes["close"], "volume": quotes["volume"],
     }).dropna().sort_values("timestamp")
     now = pd.Timestamp.now(tz="UTC")
-    exchange_tz = "America/New_York"
     today = now.tz_convert(exchange_tz).date()
     regular = meta.get("currentTradingPeriod", {}).get("regular", {})
     session_end = pd.to_datetime(regular.get("end"), unit="s", utc=True)
@@ -116,13 +141,16 @@ def stock_market(symbol):
     # Use today's bar only once its regular session has closed.
     if pd.isna(session_end) or session_end.tz_convert(exchange_tz).date() != today or now < session_end:
         data = data[session_days < today]
+    # Zero-volume placeholders do not represent an executable daily opening price.
+    data = data[data["volume"] > 0]
     if len(data) < 400 or now - data["timestamp"].iloc[-1] > pd.Timedelta(days=7):
         raise MarketUnavailable
-    return Market("Yahoo Finance", data, float(data["close"].iloc[-1]))
+    lot = 100 if category == "thai" else 1
+    return Market("Yahoo Finance", data, float(data["close"].iloc[-1]) * lot)
 
 
 def market_data(symbol, quote_only=False):
-    daily = ASSETS[symbol][1] == "stock"
+    daily = ASSETS[symbol][1] != "crypto"
     end = int(pd.Timestamp.now(tz="UTC").floor("h").timestamp() * 1000)
     with cache_locks[symbol]:
         previous = cached.get(symbol)
@@ -147,7 +175,7 @@ def market_data(symbol, quote_only=False):
 @lru_cache(maxsize=len(ASSETS))
 def trained_model(symbol, source, candles):
     data = pd.DataFrame(candles, columns=["timestamp", "open", "close", "volume"])
-    return predict(data, daily=ASSETS[symbol][1] == "stock")
+    return predict(data, daily=ASSETS[symbol][1] != "crypto")
 
 
 def live_prediction(symbol):
@@ -173,6 +201,6 @@ def budget_options(asset_type, budget, cost, rate=1.0):
             minimum is not None and budget >= minimum
         )
 
-    with ThreadPoolExecutor(max_workers=len(symbols)) as pool:
+    with ThreadPoolExecutor(max_workers=min(6, len(symbols))) as pool:
         estimates = list(pool.map(estimate, symbols))
     return sorted(estimates, key=lambda row: (not row[4], row[0]))

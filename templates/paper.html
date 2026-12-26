@@ -28,10 +28,17 @@
     <h2 id="summary">ผลคำทำนายที่บันทึกล่วงหน้า</h2>
     <nav class="symbols" aria-label="กรองตามสินทรัพย์">
       <a class="button" href="{{ url_for('paper_dashboard') }}"{% if not symbol %} aria-current="page"{% endif %}>ทั้งหมด</a>
-      {% for item in assets %}
-      <a class="button" href="{{ url_for('paper_dashboard', symbol=item) }}"{% if symbol == item %} aria-current="page"{% endif %}>{{ item }}</a>
-      {% endfor %}
     </nav>
+    {% for category, market in markets.items() %}
+    <details{% if symbol and assets[symbol][1] == category %} open{% endif %}>
+      <summary>{{ market[0] }}</summary>
+      <nav class="symbols" aria-label="{{ market[0] }}">
+        {% for item, info in assets.items() if info[1] == category %}
+        <a class="button" href="{{ url_for('paper_dashboard', symbol=item) }}"{% if symbol == item %} aria-current="page"{% endif %}>{{ item }}</a>
+        {% endfor %}
+      </nav>
+    </details>
+    {% endfor %}
     <dl class="paper-summary">
       <div><dt>ทายถูก</dt><dd>{{ report.correct }} / {{ report.resolved }}</dd></div>
       <div><dt>ความแม่นยำ</dt><dd>{{ "%.1f%%"|format(report.correct / report.resolved * 100) if report.resolved else 'รอผล' }}</dd></div>
@@ -44,7 +51,7 @@
       <div><dt>กำไร/ขาดทุนปิดแล้ว {{ unit }}</dt><dd>{{ "{:+,.2f}".format(value) }} {{ unit }}</dd></div>
       {% endfor %}
     </dl>
-    <p class="helper">เปิดดีลซื้อเมื่อคะแนนถึง {{ "%.0f"|format(buy * 100) }}% ใช้ {{ "{:,.0f}".format(stake) }} USD หรือ USDT ต่อดีลตามตลาด หักต้นทุน {{ "%.2f"|format(cost * 100) }}% ต่อขา แต่ละดีลมีเงินจำลองแยกกัน กำไรขาดทุนด้านบนรวมเฉพาะดีลที่ปิดแล้ว</p>
+    <p class="helper">เปิดดีลซื้อเมื่อคะแนนถึง {{ "%.0f"|format(buy * 100) }}% ใช้ {{ "{:,.0f}".format(stake) }} THB, USD หรือ USDT ต่อดีลตามตลาด หักต้นทุน {{ "%.2f"|format(cost * 100) }}% ต่อขา แต่ละดีลคำนวณจากเงินจำลองคงที่โดยไม่ปัดตามหน่วยซื้อขาย กำไรขาดทุนรวมเฉพาะดีลที่ปิดแล้ว</p>
     <p class="helper">เริ่มที่ราคาเปิดแรกหลังบันทึก แล้ววัดผลเมื่อครบหนึ่งช่วงตลาดหุ้นหรือ 24 ชั่วโมงสำหรับคริปโต ใช้คะแนน 50% แบ่งทิศทาง ราคาทรงตัวอยู่ฝั่งไม่ขึ้น</p>
   </section>
   <section class="panel paper-section" aria-labelledby="history">

@@ -6,7 +6,7 @@ from flask import Flask, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from currency import conversion
-from market import ASSETS, MarketUnavailable, budget_options, live_prediction
+from market import ASSETS, MARKETS, MarketUnavailable, budget_options, live_prediction
 from model import evaluate, predict, simulate
 from paper import BUY, COST, STAKE, DatabaseNotConfigured, collect, paper_database, report
 
@@ -24,7 +24,7 @@ def paper_dashboard():
     symbol = request.args.get("symbol", "")
     if symbol and symbol not in ASSETS:
         return "ไม่พบสินทรัพย์นี้", 404
-    context = dict(assets=ASSETS, symbol=symbol, stake=STAKE, cost=COST, buy=BUY)
+    context = dict(assets=ASSETS, markets=MARKETS, symbol=symbol, stake=STAKE, cost=COST, buy=BUY)
     try:
         return render_template("paper.html", **context, report=report(paper_database(), symbol))
     except (DatabaseNotConfigured, SQLAlchemyError, ValueError):
@@ -67,21 +67,23 @@ def dashboard():
     if symbol not in ASSETS:
         return "ไม่พบสินทรัพย์นี้", 404
     name, asset_type = ASSETS[symbol]
-    daily = asset_type == "stock"
+    daily = asset_type != "crypto"
+    market_name, native, exchange_tz = MARKETS[asset_type]
     buy, sell, fee, slippage = 60.0, 40.0, 0.10, 0.05
     holding = request.values.get("holding") == "on"
     uploaded = request.files.get("data")
     budget = request.values.get("budget", "").strip()
-    native = "USD" if daily else "USDT"
     # Bookmarks created before the currency picker used the market currency.
     currency = request.values.get("currency", native if budget else "THB").upper()
     if currency not in ("THB", "USDT", "USD"):
         return "เลือกหน่วยเงิน THB, USDT หรือ USD", 400
     context = {
         "symbol": symbol, "name": name, "daily": daily, "assets": ASSETS,
+        "asset_type": asset_type,
         "asset_label": symbol if daily else f"{symbol} / USDT",
         "currency": currency, "native": native,
-        "market_label": "หุ้นสหรัฐ · รายวัน" if daily else "คริปโต Spot · รายชั่วโมง",
+        "market_label": f"{market_name} · รายวัน" if daily else "คริปโต Spot · รายชั่วโมง",
+        "time_label": "เวลาไทย" if asset_type == "thai" else "เวลานิวยอร์ก",
         "horizon_label": "1 วันทำการ" if daily else "24 ชั่วโมง",
         "holding": holding, "budget": budget,
     }
@@ -129,7 +131,7 @@ def dashboard():
         refresh = 600 if daily else int((now.ceil("h") - now).total_seconds()) + 45
         price_data = frame.tail(60 if daily else 168)
         dates = price_data["timestamp"] if daily else price_data["timestamp"] + pd.Timedelta(hours=1)
-        dates = dates.dt.tz_convert("America/New_York") if daily else dates
+        dates = dates.dt.tz_convert(exchange_tz) if daily else dates
         date_format = "%d %b %Y" if daily else "%d %b %Y %H:%M UTC"
         return render_template(
             "dashboard.html", **context, buy=buy, sell=sell, fee=fee, slippage=slippage,

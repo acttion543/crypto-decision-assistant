@@ -34,18 +34,18 @@ def conversion(native, selected):
     if native == selected:
         return 1.0, ""
     sources = []
-    rate = 1.0
+    usd_rates = {"USD": 1.0}
     now = int(time())
     if "USDT" in (native, selected):
         usd, stamp = dollars_per_tether(now // 300)
         if not isfinite(usd) or usd <= 0:
             raise ValueError("Invalid USDT/USD price")
-        rate = usd if native == "USDT" else 1 / usd
+        usd_rates["USDT"] = usd
         sources.append(f"Coinbase {stamp}")
-    if selected == "THB":
+    if "THB" in (native, selected):
         thb, date = baht_per_dollar(now // 3600)
         if not isfinite(thb) or thb <= 0:
             raise ValueError("Invalid USD/THB rate")
-        rate *= thb
+        usd_rates["THB"] = 1 / thb
         sources.append(f"ECB ผ่าน Frankfurter {date}")
-    return rate, " · ".join(sources)
+    return usd_rates[native] / usd_rates[selected], " · ".join(sources)

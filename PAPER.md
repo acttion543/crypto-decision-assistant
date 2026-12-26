@@ -20,5 +20,5 @@ Connect a persistent PostgreSQL database through the project's Storage integrati
 
 - Each asset and signal timestamp has one immutable forecast. The collector stores its recording time, model version, original feed, score, and decision.
 - Settlement uses the first eligible open strictly after recording. It closes at the following daily open for stocks or 24 hours after entry for crypto. Only candles from the original feed can settle the forecast. Each collector run evaluates whatever complete bars have become available.
-- A score of at least 50% predicts a rise. A score of at least 60% also opens an independent simulated long trade with 1,000 USD or USDT and a 0.15% cost on each side.
+- A score of at least 50% predicts a rise. A score of at least 60% also opens an independent simulated long trade with 1,000 units of its native currency (THB, USD, or USDT) and a 0.15% cost on each side. The simulator assumes fractional sizing. The main dashboard's Thai stock budget estimates use 100 shares per board lot for the listed symbols.
 - Profit and loss is realized only and aggregated by native currency. Budget selection and exchange rates from the main dashboard do not affect simulated trades. Accuracy excludes unresolved and expired forecasts.

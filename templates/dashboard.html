@@ -20,7 +20,7 @@
   <h2 id="budget-title">เริ่มจากงบของคุณ</h2>
   <p class="muted section-intro">เลือกตลาดและหน่วยเงิน แล้วกรอกงบเพื่อดูว่าซื้อตัวไหนได้บ้าง</p>
   <nav class="market-picker" aria-label="เลือกตลาด">
-    {% for target, label, active in [('AAPL', 'หุ้นสหรัฐ', daily), ('BTC', 'คริปโต', not daily)] %}
+    {% for target, label, active in [('ADVANC', 'หุ้นไทย', asset_type == 'thai'), ('AAPL', 'หุ้นสหรัฐ', asset_type == 'stock'), ('BTC', 'คริปโต', asset_type == 'crypto')] %}
     <a class="button" href="{{ url_for('dashboard', symbol=symbol if active else target, currency=currency, budget=budget, buy=buy, sell=sell, fee=fee, slippage=slippage, holding='on' if active and holding else none) }}" {% if active %}aria-current="true"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
@@ -43,7 +43,7 @@
     </label>
     <button class="primary">ดูตัวเลือกตามงบ</button>
   </form>
-  <small class="help" id="budget-help">{{ 'เทียบกับราคาปิดของหุ้น 1 หุ้น รวมต้นทุนที่ตั้งไว้' if daily else 'เทียบกับยอดซื้อขั้นต่ำรวมต้นทุน เหรียญซื้อเป็นเศษหน่วยได้' }}</small>
+  <small class="help" id="budget-help">{% if asset_type == 'thai' %}ประเมินจากราคาปิด × 100 หุ้นต่อหนึ่งหน่วยซื้อขาย รวมต้นทุนที่ตั้งไว้{% elif daily %}เทียบกับราคาปิดของหุ้น 1 หุ้น รวมต้นทุนที่ตั้งไว้{% else %}เทียบกับยอดซื้อขั้นต่ำรวมต้นทุน เหรียญซื้อเป็นเศษหน่วยได้{% endif %}</small>
   {% if not error and rate is none %}
   <p class="error" role="alert">ดึงอัตราแลกเปลี่ยนไม่ได้ จึงพักการคัดตามงบไว้ก่อน กราฟใช้ {{ native }} เลือก {{ native }} เพื่อกรอกงบโดยตรงได้</p>
   {% elif attribution %}
@@ -72,7 +72,7 @@
     {% else %}
     <h3 id="budget-results" tabindex="-1">เลือกดูสัญญาณรายตัว</h3>
     <nav class="symbols" aria-label="สินทรัพย์ในตลาดที่เลือก">
-      {% for item, info in assets.items() if info[1] == ('stock' if daily else 'crypto') %}
+      {% for item, info in assets.items() if info[1] == asset_type %}
       <a class="button" href="{{ url_for('dashboard', symbol=item, currency=currency, buy=buy, sell=sell, fee=fee, slippage=slippage, holding='on' if item == symbol and holding else none, _anchor='signal-title') }}" {% if item == symbol %}aria-current="page"{% endif %} aria-label="{{ item }} · {{ info[0] }}">{{ item }}</a>
       {% endfor %}
     </nav>
@@ -145,7 +145,7 @@
     <canvas id="price" role="img" aria-label="กราฟราคาปิด {{ asset_label }}" aria-describedby="price-range"></canvas>
     <div class="chart-footer helper"><span>{{ price_dates[0] }}</span><span>{{ price_dates[-1] }}</span></div>
     <p class="helper" id="price-range">ในช่วงที่แสดง ราคาปิดต่ำสุด {{ "{:,.2f}".format(prices|min) }} สูงสุด {{ "{:,.2f}".format(prices|max) }} {{ price_currency }}</p>
-    <p class="helper">{{ 'วันปิดตลาดล่าสุด (นิวยอร์ก)' if daily else 'เวลาปิดแท่งล่าสุด' }} {{ timestamp }}</p>
+    <p class="helper">{% if daily %}วันปิดตลาดล่าสุด ({{ time_label }}){% else %}เวลาปิดแท่งล่าสุด{% endif %} {{ timestamp }}</p>
     <div class="market-actions">
       <a class="button" href="{{ refresh_url }}">รีเฟรชข้อมูลตลาด</a>
       {% if live %}<button type="button" id="pause-refresh" aria-pressed="false" hidden>หยุดรีเฟรชอัตโนมัติ</button>{% endif %}

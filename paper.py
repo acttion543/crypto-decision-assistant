@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 
-from market import ASSETS, MarketUnavailable, market_data
+from market import ASSETS, MARKETS, MarketUnavailable, market_data
 from model import latest_score, prepare
 
 STAKE = 1000.0
@@ -77,7 +77,7 @@ def settlement(row, frame):
         position = times.searchsorted(recorded, side="right")
         if position == len(frame):
             return {}
-        max_gap = pd.Timedelta(days=7) if row.currency == "USD" else pd.Timedelta(hours=1)
+        max_gap = pd.Timedelta(days=7) if row.horizon == 1 else pd.Timedelta(hours=1)
         if times.iloc[position] - recorded > max_gap:
             return dict(status="expired")
         entry_at = epoch(times.iloc[position])
@@ -105,7 +105,8 @@ def settlement(row, frame):
 
 def collect_symbol(engine, symbol):
     market = market_data(symbol)
-    daily = ASSETS[symbol][1] == "stock"
+    category = ASSETS[symbol][1]
+    daily = category != "crypto"
     frame = prepare(market.frame, daily=daily)
     signal_at = epoch(frame["timestamp"].iloc[-1])
     with engine.begin() as connection:
@@ -133,7 +134,7 @@ def collect_symbol(engine, symbol):
     with engine.begin() as connection:
         result = connection.execute(insert(predictions).values(
             symbol=symbol, signal_at=signal_at, recorded_at=epoch(now), source=market.source,
-            currency="USD" if daily else "USDT", horizon=1 if daily else 24,
+            currency=MARKETS[category][1], horizon=1 if daily else 24,
             version=MODEL_VERSION, score=score, direction=int(score >= .5),
             stake=STAKE if score >= BUY else 0.0, cost=COST, status="pending",
         ).on_conflict_do_nothing(index_elements=["symbol", "signal_at"]))
@@ -168,6 +169,7 @@ def report(engine, symbol=None):
             count(traded).label("trades"),
             func.coalesce(func.sum(p.pnl).filter(traded & (p.currency == "USD")), 0).label("usd"),
             func.coalesce(func.sum(p.pnl).filter(traded & (p.currency == "USDT")), 0).label("usdt"),
+            func.coalesce(func.sum(p.pnl).filter(traded & (p.currency == "THB")), 0).label("thb"),
         ).select_from(predictions).where(where)).one()
         rows = connection.execute(select(predictions).where(where).order_by(
             p.recorded_at.desc(), p.symbol,
@@ -175,5 +177,5 @@ def report(engine, symbol=None):
     return dict(
         rows=rows, resolved=totals.resolved, correct=totals.correct,
         pending=totals.pending, expired=totals.expired, trades=totals.trades,
-        pnl={"USD": totals.usd, "USDT": totals.usdt},
+        pnl={"USD": totals.usd, "USDT": totals.usdt, "THB": totals.thb},
     )
