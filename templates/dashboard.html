@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BTC/USDT · ผู้ช่วยตัดสินใจ</title>
+<title>{{ asset_label }} · ผู้ช่วยดูหุ้นและคริปโต</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1019;--panel:#111a28;--line:#263246;--text:#eef4ff;--muted:#a4b3c9;--mint:#78ebbd;--amber:#ffd28a;--red:#ff9eaa;--blue:#90b8fc}
 *{box-sizing:border-box}
@@ -30,6 +30,8 @@ form{margin-top:16px} details{margin-top:14px;border-top:1px solid var(--line);p
 summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;font-weight:600}
 label{display:grid;gap:4px;color:var(--muted);font-size:14px;min-width:0}
 .position{display:flex;align-items:center;min-height:44px;gap:9px;color:var(--text)}
+.form-help{display:block;margin:0 0 8px}
+.field-help{font-size:13px;line-height:1.45}
 input[type=checkbox]{width:19px;height:19px;accent-color:var(--mint)}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 input[type=number],input[type=file]{font:inherit;width:100%;min-height:44px;background:#0b1420;color:var(--text);border:1px solid #40516a;border-radius:8px;padding:7px}
@@ -40,33 +42,53 @@ button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;b
 .error{margin:16px 0;color:var(--red);border-color:#633e4b}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
 .legend span::before{content:"";display:inline-block;width:13px;height:3px;margin:0 6px 3px 0;background:currentColor}
+.universe{display:flex;flex-wrap:wrap;gap:12px 24px;margin:18px 0}
+.asset-list{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.asset-list a{min-width:52px}
+.asset-list a[aria-current]{border-color:var(--mint);color:var(--mint)}
+.budget-card{margin-bottom:16px}
+.budget-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.budget-form label{max-width:290px;flex:1 1 200px}
+.budget-form button{width:auto;margin:0}
+.option-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;list-style:none;padding:0;margin:14px 0 0}
+.option-list li{padding:12px;border:1px solid var(--line);border-radius:10px}
+.option-list p{margin:4px 0}
 @media(max-width:760px){.grid{grid-template-columns:1fr}.controls{grid-row:1} canvas{height:170px}.metric{min-width:115px}}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <div class="brand"><span class="mark" aria-hidden="true">₿</span><span>BTC / USDT</span></div>
-  {% if source %}<span class="status {{ 'live' if live else '' }}">{{ source }} · Spot · 1 ชม.</span>{% endif %}
+  <div class="brand"><span class="mark" aria-hidden="true">{{ '$' if daily else '₿' }}</span><span>{{ asset_label }} · {{ name }}</span></div>
+  {% if source %}<span class="status {{ 'live' if live else '' }}">{{ source }} · {{ market_label }}</span>{% endif %}
 </header>
 <div class="heading">
-  <div><h1>ผู้ช่วยตัดสินใจซื้อขาย</h1><p class="muted">สัญญาณจาก XGBoost ในกรอบ 24 ชั่วโมง</p></div>
+  <div><h1>ผู้ช่วยดูหุ้นและคริปโต</h1><p class="muted">วิเคราะห์ {{ name }} ในกรอบ {{ horizon_label }}</p></div>
   {% if refresh_url %}<a class="button" href="{{ refresh_url }}">รีเฟรชข้อมูลตลาด</a>{% endif %}
 </div>
+<nav class="universe" aria-label="เลือกสินทรัพย์">
+  {% for category, label in [('stock', 'หุ้นสหรัฐ'), ('crypto', 'คริปโต')] %}
+  <div class="asset-list"><span class="muted">{{ label }}</span>
+    {% for item, details in assets.items() if details[1] == category %}
+    <a class="button" href="{{ url_for('dashboard', symbol=item) }}" {% if item == symbol %}aria-current="page"{% endif %} aria-label="{{ details[0] }} ({{ item }})">{{ item }}</a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</nav>
 {% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
 <div class="grid">
   {% if not error %}
   <section class="card" aria-labelledby="price-title">
-    <h2 id="price-title">ราคาปิดแท่งล่าสุด</h2>
-    <p class="price">{{ "{:,.2f}".format(price) }} <small>USDT</small></p>
-    <p><strong class="{{ 'positive' if change >= 0 else 'negative' }}">{{ "%+.2f"|format(change * 100) }}%</strong> <span class="muted">ใน 24 ชม.</span></p>
-    <canvas id="price" role="img" aria-label="กราฟราคาปิด BTC/USDT ย้อนหลัง 7 วัน"></canvas>
+    <h2 id="price-title">ราคาปิดล่าสุด</h2>
+    <p class="price">{{ "{:,.2f}".format(price) }} <small>{{ currency }}</small></p>
+    <p><strong class="{{ 'positive' if change >= 0 else 'negative' }}">{{ "%+.2f"|format(change * 100) }}%</strong> <span class="muted">{{ 'เทียบวันซื้อขายก่อนหน้า' if daily else 'ใน 24 ชม.' }}</span></p>
+    <canvas id="price" role="img" aria-label="กราฟราคาปิด {{ asset_label }}"></canvas>
     <div class="chart-footer"><span>{{ price_dates[0] }}</span><span>{{ price_dates[-1] }}</span></div>
-    <p><small>เวลาปิดแท่งล่าสุด {{ timestamp }}</small></p>
+    <p><small>{{ 'วันปิดตลาดล่าสุด (นิวยอร์ก)' if daily else 'เวลาปิดแท่งล่าสุด' }} {{ timestamp }}</small></p>
   </section>
   {% endif %}
   <section class="card controls" aria-labelledby="signal-title">
-    <h2 id="signal-title">{{ 'สัญญาณล่าสุด' if not error else 'ตั้งค่าการวิเคราะห์' }}</h2>
+    <h2 id="signal-title">{{ 'สัญญาณจาก AI' if not error else 'ตั้งค่าการวิเคราะห์' }}</h2>
     {% if not error %}
     <p class="signal {{ 'buy' if signal == 'พิจารณาซื้อ' else 'sell' if signal == 'พิจารณาขาย' else 'wait' }}">{{ signal }}</p>
     <p class="score">คะแนนฝั่งขึ้น <strong>{{ "%.1f"|format(score * 100) }}%</strong></p>
@@ -74,14 +96,29 @@ button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;b
     <p><small>คะแนนจากโมเดลใช้ประกอบการตัดสินใจและยังไม่ได้ปรับเทียบเป็นความน่าจะเป็น</small></p>
     {% endif %}
     <form method="get" action="{{ url_for('dashboard') }}" id="settings">
-      <label class="position"><input type="checkbox" name="holding" {{ 'checked' if holding else '' }}> ตอนนี้ถือ BTC อยู่</label>
+      <input type="hidden" name="symbol" value="{{ symbol }}">
+      <input type="hidden" name="budget" value="{{ budget }}">
+      <label class="position"><input type="checkbox" name="holding" aria-describedby="position-help" {{ 'checked' if holding else '' }}> ตอนนี้ฉันมี {{ symbol }} อยู่</label>
+      <small class="form-help" id="position-help">ถ้ามีอยู่ แอปจะแสดงสัญญาณถือหรือพิจารณาขาย ถ้ายังไม่มี จะแสดงรอหรือพิจารณาซื้อ</small>
       <details>
-        <summary>เกณฑ์และต้นทุน</summary>
+        <summary>ตั้งค่าขั้นสูง <small>· ใช้ค่าเริ่มต้นได้</small></summary>
         <div class="fields">
-          <label>เกณฑ์ซื้อ (%)<input type="number" name="buy" min="0" max="100" step="0.1" value="{{ buy }}" required></label>
-          <label>เกณฑ์ขาย (%)<input type="number" name="sell" min="0" max="100" step="0.1" value="{{ sell }}" required></label>
-          <label>ค่าธรรมเนียมต่อขา (%)<input type="number" name="fee" min="0" max="10" step="0.01" value="{{ fee }}" required></label>
-          <label>Slippage ต่อขา (%)<input type="number" name="slippage" min="0" max="10" step="0.01" value="{{ slippage }}" required></label>
+          <label>คะแนนเริ่มพิจารณาซื้อ (%)
+            <input type="number" name="buy" min="0" max="100" step="0.1" value="{{ buy }}" required>
+            <span class="field-help">เช่น 60% หมายถึงคะแนนต้องถึง 60% จึงจะแสดงสัญญาณพิจารณาซื้อ</span>
+          </label>
+          <label>คะแนนเริ่มพิจารณาขาย (%)
+            <input type="number" name="sell" min="0" max="100" step="0.1" value="{{ sell }}" required>
+            <span class="field-help">เช่น 40% หมายถึงคะแนนต้องลดถึง 40% หรือต่ำกว่า จึงจะแสดงสัญญาณพิจารณาขาย</span>
+          </label>
+          <label>ค่าธรรมเนียมต่อครั้ง (%)
+            <input type="number" name="fee" min="0" max="10" step="0.01" value="{{ fee }}" required>
+            <span class="field-help">ค่าที่แพลตฟอร์มคิดตอนซื้อหนึ่งครั้งหรือขายหนึ่งครั้ง</span>
+          </label>
+          <label>เผื่อราคาต่างจากที่เห็น (%)
+            <input type="number" name="slippage" min="0" max="10" step="0.01" value="{{ slippage }}" required>
+            <span class="field-help">เผื่อกรณีที่ราคาเปลี่ยนระหว่างส่งคำสั่งกับตอนซื้อขายสำเร็จ</span>
+          </label>
         </div>
       </details>
       <button>อัปเดตสัญญาณจากตลาด</button>
@@ -89,7 +126,7 @@ button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;b
     <details>
       <summary>วิเคราะห์จากไฟล์ CSV</summary>
       <form method="post" enctype="multipart/form-data" id="upload">
-        <label>แท่งรายชั่วโมงที่ปิดแล้ว 1,000–10,000 แถว
+        <label>{{ 'ราคาปิดรายวัน 400–10,000 แถว' if daily else 'แท่งรายชั่วโมงที่ปิดแล้ว 1,000–10,000 แถว' }}
           <input type="file" name="data" accept=".csv,text/csv" required>
         </label>
         <small>คอลัมน์ timestamp, open, close, volume</small>
@@ -99,9 +136,37 @@ button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;b
   </section>
 </div>
 {% if not error %}
+<section class="card budget-card" aria-labelledby="budget-title">
+  <h2 id="budget-title">ตัวเลือกตามงบ</h2>
+  <p class="muted">{{ 'เทียบงบกับราคาปิดของหุ้น 1 หุ้น รวมต้นทุนที่ตั้งไว้' if daily else 'เทียบงบกับยอดซื้อขั้นต่ำโดยประมาณของแต่ละเหรียญ รวมต้นทุนที่ตั้งไว้ เหรียญซื้อเป็นเศษหน่วยได้' }}</p>
+  <form method="get" class="budget-form" id="budget-form">
+    <input type="hidden" name="symbol" value="{{ symbol }}">
+    <input type="hidden" name="buy" value="{{ buy }}">
+    <input type="hidden" name="sell" value="{{ sell }}">
+    <input type="hidden" name="fee" value="{{ fee }}">
+    <input type="hidden" name="slippage" value="{{ slippage }}">
+    {% if holding %}<input type="hidden" name="holding" value="on">{% endif %}
+    <label>งบที่มี ({{ currency }})<input type="number" name="budget" value="{{ budget }}" min="0.01" max="100000000" step="0.01" inputmode="decimal" required></label>
+    <button>ดูตัวเลือกตามงบ</button>
+  </form>
+  {% if options is not none %}
+  <p><small>รายการนี้เทียบความพอของงบเท่านั้น ราคาและขั้นต่ำจริงอาจเปลี่ยนก่อนซื้อ</small></p>
+  <ul class="option-list">
+    {% for item, last_price, feed, minimum, fits in options %}
+    <li>
+      <strong>{{ item }} · {{ assets[item][0] }}</strong>
+      <p class="{{ 'positive' if fits else 'muted' }}">{{ 'อยู่ในงบ' if fits else 'เกินงบ' if minimum is not none else 'ยังประเมินงบไม่ได้' }}</p>
+      {% if minimum is not none %}<p><small>งบขั้นต่ำประมาณ {{ "{:,.2f}".format(minimum) }} {{ currency }}</small></p>{% endif %}
+      {% if last_price is not none %}<p><small>ราคาปิด {{ "{:,.2f}".format(last_price) }} {{ currency }} · {{ feed }}</small></p>{% endif %}
+      <a class="button" href="{{ url_for('dashboard', symbol=item, budget=budget, buy=buy, sell=sell, fee=fee, slippage=slippage) }}">ดูสัญญาณ {{ item }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
 <section class="card" aria-labelledby="test-title">
   <h2 id="test-title">ผลทดสอบย้อนหลัง</h2>
-  <p class="muted">ทดสอบทีละ 24 ชั่วโมง รวมค่าธรรมเนียมและ slippage ตามที่ตั้งไว้</p>
+  <p class="muted">ทดสอบทีละ {{ horizon_label }} รวมค่าธรรมเนียมและส่วนเผื่อราคาตามที่ตั้งไว้</p>
   <div class="metrics">
     <div class="metric"><span class="muted">กลยุทธ์</span><strong>{{ "%+.2f"|format(result["AI strategy"] * 100) }}%</strong></div>
     <div class="metric"><span class="muted">ซื้อถือ</span><strong>{{ "%+.2f"|format(result["Buy & hold"] * 100) }}%</strong></div>
@@ -116,7 +181,7 @@ button:hover{background:#a8f6d6} a.button{color:var(--text);background:#1b293d;b
 const settings = document.getElementById("settings");
 const upload = document.getElementById("upload");
 let editing = false;
-for (const form of [settings, upload]) {
+for (const form of [settings, upload, document.getElementById("budget-form")].filter(Boolean)) {
   form.addEventListener("input", () => { editing = true; });
   form.addEventListener("submit", () => {
     form.querySelector("button").textContent = "กำลังวิเคราะห์…";

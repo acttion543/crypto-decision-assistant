@@ -9,8 +9,7 @@ except ModuleNotFoundError as error:
 
     XGBClassifier = None
 
-HORIZON = 24
-FEATURES = ["return_1h", "return_6h", "return_24h", "volatility", "volume_ratio"]
+FEATURES = ["return_short", "return_medium", "return_long", "volatility", "volume_ratio"]
 
 
 def demo_data():
@@ -25,24 +24,29 @@ def demo_data():
     })
 
 
-def prepare(data):
+def prepare(data, daily=False):
     frame = data[["timestamp", "open", "close", "volume"]].copy()
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True, errors="raise")
     frame.sort_values("timestamp", inplace=True)
-    if len(frame) < 1000 or frame["timestamp"].isna().any():
-        raise ValueError("ต้องมีข้อมูลรายชั่วโมงอย่างน้อย 1,000 แถว")
-    if not frame["timestamp"].diff().iloc[1:].eq(pd.Timedelta(hours=1)).all():
+    minimum = 400 if daily else 1000
+    if len(frame) < minimum or frame["timestamp"].isna().any():
+        raise ValueError(f"ข้อมูลราคาต้องมีอย่างน้อย {minimum:,} แถว")
+    if frame["timestamp"].duplicated().any():
+        raise ValueError("พบเวลาเปิดแท่งซ้ำ")
+    if not daily and not frame["timestamp"].diff().iloc[1:].eq(pd.Timedelta(hours=1)).all():
         raise ValueError("เวลาต้องต่อเนื่องทุกชั่วโมงและไม่มีแถวซ้ำ")
     columns = ["open", "close", "volume"]
     frame[columns] = frame[columns].apply(pd.to_numeric, errors="raise")
     if not np.isfinite(frame[columns]).all().all() or (frame[columns] <= 0).any().any():
         raise ValueError("ราคาและปริมาณซื้อขายต้องเป็นตัวเลขบวก")
-    for step in (1, 6, 24):
-        frame[f"return_{step}h"] = frame["close"].pct_change(step)
-    frame["volatility"] = frame["return_1h"].rolling(24).std()
-    frame["volume_ratio"] = frame["volume"] / frame["volume"].rolling(24).mean()
+    medium, long, horizon = (5, 20, 1) if daily else (6, 24, 24)
+    for feature, step in zip(FEATURES[:3], (1, medium, long)):
+        frame[feature] = frame["close"].pct_change(step)
+    frame["volatility"] = frame["return_short"].rolling(long).std()
+    frame["volume_ratio"] = frame["volume"] / frame["volume"].rolling(long).mean()
     frame["entry"] = frame["open"].shift(-1)
-    frame["exit"] = frame["open"].shift(-(HORIZON + 1))
+    frame["exit"] = frame["open"].shift(-(horizon + 1))
+    frame["exit_timestamp"] = frame["timestamp"].shift(-(horizon + 1))
     return frame.dropna(subset=FEATURES).reset_index(drop=True)
 
 
@@ -62,15 +66,16 @@ def fit(train):
     return model.fit(train[FEATURES], label)
 
 
-def predict(data):
-    frame = prepare(data)
+def predict(data, daily=False):
+    frame = prepare(data, daily=daily)
     labeled = frame.dropna(subset=["exit"])
     start = int(len(labeled) * 0.6)
-    # Refit weekly. Each signal is evaluated over a distinct 24-hour window.
+    horizon, refit_every = (1, 20) if daily else (24, 168)
+    # Evaluate non-overlapping windows and only train on outcomes already known.
     predictions = []
-    for left in range(start, len(labeled), 7 * HORIZON):
-        test = labeled.iloc[left:left + 7 * HORIZON:HORIZON].copy()
-        train = labeled.iloc[:left - HORIZON - 1]
+    for left in range(start, len(labeled), refit_every):
+        test = labeled.iloc[left:left + refit_every:horizon].copy()
+        train = labeled.iloc[:left - horizon - 1]
         test["score"] = fit(train).predict_proba(test[FEATURES])[:, 1]
         predictions.append(test)
     latest = frame.iloc[[-1]]
@@ -101,7 +106,7 @@ def simulate(test, buy, sell, cost):
     baseline = test["exit"] / test["entry"].iloc[0] * (1 - cost)
     baseline.iloc[-1] *= 1 - cost
     return pd.DataFrame({"AI strategy": values, "Buy & hold": baseline,
-                         "Cash": 1.0, "timestamp": test["timestamp"] + pd.Timedelta(hours=25)}
+                         "Cash": 1.0, "timestamp": test["exit_timestamp"]}
                         ).set_index("timestamp"), transitions
 
 
