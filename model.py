@@ -63,7 +63,7 @@ def fit(train):
     else:
         model = XGBClassifier(
             n_estimators=120, max_depth=3, learning_rate=0.04,
-            subsample=0.9, random_state=42, n_jobs=2,
+            subsample=1.0, tree_method="hist", random_state=42, n_jobs=2,
         )
     return model.fit(train[FEATURES], label)
 
