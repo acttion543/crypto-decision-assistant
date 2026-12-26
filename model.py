@@ -93,9 +93,12 @@ def predict(data, daily=False):
         test["prior"] = (train["exit"] > train["entry"]).mean()
         test["momentum"] = test["return_short" if daily else "return_long"] > 0
         predictions.append(test)
-    latest = frame.iloc[[-1]]
-    latest_score = fit(labeled).predict_proba(latest[FEATURES])[0, 1]
-    return frame, pd.concat(predictions, ignore_index=True), float(latest_score)
+    return frame, pd.concat(predictions, ignore_index=True), latest_score(frame)
+
+
+def latest_score(frame):
+    labeled = frame.dropna(subset=["exit"])
+    return float(fit(labeled).predict_proba(frame.iloc[[-1]][FEATURES])[0, 1])
 
 
 def evaluate(test, curve):

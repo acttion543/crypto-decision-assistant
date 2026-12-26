@@ -43,8 +43,10 @@ a { color: var(--secondary); }
   display: flex;
   align-items: center;
   gap: .75rem;
+  flex-wrap: wrap;
   margin-block-end: 1.25rem;
 }
+.page-header .button { margin-inline-start: auto; }
 .brand-icon {
   display: grid;
   place-items: center;

@@ -1,12 +1,58 @@
+import os
+from hmac import compare_digest
+
 import pandas as pd
 from flask import Flask, render_template, request, url_for
+from sqlalchemy.exc import SQLAlchemyError
 
 from currency import conversion
 from market import ASSETS, MarketUnavailable, budget_options, live_prediction
 from model import evaluate, predict, simulate
+from paper import BUY, COST, STAKE, DatabaseNotConfigured, collect, paper_database, report
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
+
+
+@app.template_filter("paper_time")
+def paper_time(value):
+    return pd.Timestamp(value, unit="s", tz="UTC").strftime("%d %b %Y %H:%M UTC")
+
+
+@app.get("/paper")
+def paper_dashboard():
+    symbol = request.args.get("symbol", "")
+    if symbol and symbol not in ASSETS:
+        return "ไม่พบสินทรัพย์นี้", 404
+    context = dict(assets=ASSETS, symbol=symbol, stake=STAKE, cost=COST, buy=BUY)
+    try:
+        return render_template("paper.html", **context, report=report(paper_database(), symbol))
+    except (DatabaseNotConfigured, SQLAlchemyError, ValueError):
+        return render_template("paper.html", **context, report=None), 503
+
+
+@app.get("/api/paper/collect")
+def paper_collect():
+    secret = os.getenv("CRON_SECRET")
+    if not secret:
+        return {"error": "collector not configured"}, 503
+    authorization = request.headers.get("Authorization", "").encode()
+    if not compare_digest(authorization, f"Bearer {secret}".encode()):
+        return {"error": "unauthorized"}, 401
+    try:
+        results = collect(paper_database())
+    except (DatabaseNotConfigured, SQLAlchemyError, ValueError):
+        return {"error": "paper database unavailable"}, 503
+    return {"results": results}, 503 if "error" in results.values() else 200
+
+
+@app.cli.command("collect-paper")
+def collect_paper_command():
+    results = collect(paper_database())
+    for symbol, status in results.items():
+        print(f"{symbol} {status}")
+    if "error" in results.values():
+        raise SystemExit(1)
 
 
 @app.after_request
